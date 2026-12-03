@@ -12,7 +12,7 @@
 {% if errors %}<div class="qm-error-summary" role="alert" tabindex="-1" autofocus><h3>Bitte Angaben prüfen – nichts gespeichert</h3><ul>{% for key,message in errors.items() %}<li><a href="#{{ error_targets.get(key,key) }}">{{ message }}</a></li>{% endfor %}</ul></div>{% endif %}
 {% if not editable %}<p class="qm-notice">Diese Revision ist schreibgeschützt. {% if version.status=='review' %}Zur Korrektur bitte zur Bearbeitung zurückgeben.{% elif version.status in ['released','closed'] %}Änderungen erfolgen über eine neue Entwurfsrevision.{% endif %}</p>{% endif %}
 {% include 'quality/inspection_plan/components/plan_info.html' %}
-{% if readiness and editable %}<details class="qm-notice"><summary>Noch {{ readiness|length }} Hinweise vor der Prüfung/Freigabe</summary><ul>{% for key,message in readiness.items() %}<li>{{ message }}</li>{% endfor %}</ul></details>{% endif %}
+{% if editable %}<details class="qm-notice" data-qm-readiness {% if not readiness %}hidden{% endif %}><summary>Noch {{ readiness|length }} Hinweise vor der Prüfung/Freigabe</summary><ul>{% for key,message in readiness.items() %}<li>{{ message }}</li>{% endfor %}</ul></details>{% endif %}
 {% include 'quality/inspection_plan/components/module_selector.html' %}
 {% if not version.sections %}<p class="qm-notice">Noch keine Module vorhanden. Bitte ein Modul hinzufügen.</p>{% endif %}
 {% for section in version.sections %}
@@ -39,5 +39,5 @@
 {% endif %}</section>{% endfor %}
 {% include 'quality/inspection_plan/components/change_log.html' %}
 {% include 'quality/inspection_plan/components/marker_modal.html' %}
-</div><script src="{{ url_for('static',filename='js/qm_builder.js') }}"></script><script src="{{ url_for('static',filename='js/quality_visual_presets.js') }}"></script>
+</div><script src="{{ url_for('static',filename='js/qm_builder.js',v='20261203-marker') }}"></script><script src="{{ url_for('static',filename='js/quality_visual_presets.js') }}"></script>
 {% endblock %}

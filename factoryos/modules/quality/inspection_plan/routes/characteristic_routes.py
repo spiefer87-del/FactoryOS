@@ -1,8 +1,9 @@
-from flask import request, jsonify, redirect, url_for
+from flask import request, jsonify, redirect, url_for, render_template
 from flask_login import login_required
 
 from factoryos.extensions import db
 from ..models import QualityInspectionCharacteristic
+from ..services.builder_service import readiness_errors, revision_token
 
 from factoryos.modules.quality.inspection_plan.services.marker_service import (
     create_marker,
@@ -13,6 +14,32 @@ from factoryos.modules.quality.inspection_plan.services.marker_service import (
 )
 
 from . import bp
+
+
+def marker_response(characteristic):
+    section = characteristic.section
+    version = section.version
+    return jsonify(
+        success=True,
+        status="ok",
+        id=characteristic.id,
+        number=characteristic.sort_order,
+        name=characteristic.name,
+        target_value=characteristic.target_value,
+        tolerance_minus=characteristic.tolerance_minus,
+        tolerance_plus=characteristic.tolerance_plus,
+        unit=characteristic.unit,
+        pos_x=characteristic.pos_x,
+        pos_y=characteristic.pos_y,
+        section_id=section.id,
+        measurement_editor=render_template(
+            "quality/inspection_plan/sections/measurement_editor.html",
+            section=section, editable=True, new_marker_measurement=characteristic,
+            revision_token=revision_token(version), form_id=None,
+        ),
+        readiness=list(readiness_errors(version).values()),
+        history=render_template("quality/inspection_plan/components/change_log.html", version=version),
+    )
 
 
 @bp.route("/set_characteristic_position", methods=["POST"])
@@ -95,30 +122,7 @@ def quality_create_characteristic_with_marker():
     # AJAX RETURN
     # ==========================================
 
-    return jsonify({
-
-        "success": True,
-    
-        "id": characteristic.id,
-    
-        "number": characteristic.sort_order,
-    
-        "name": characteristic.name,
-    
-        "target_value": characteristic.target_value,
-    
-        "tolerance_minus": characteristic.tolerance_minus,
-    
-        "tolerance_plus": characteristic.tolerance_plus,
-    
-        "unit": characteristic.unit,
-    
-        "pos_x": characteristic.pos_x,
-    
-        "pos_y": characteristic.pos_y,
-    
-        "section_id": characteristic.section_id
-    })
+    return marker_response(characteristic)
 
 @bp.route("/add_point", methods=["POST"])
 @login_required
@@ -132,11 +136,7 @@ def quality_add_point():
         data.get("pos_y")
     )
 
-    return jsonify({
-        "status": "ok",
-        "id": characteristic.id,
-        "number": characteristic.sort_order
-    })
+    return marker_response(characteristic)
 
 @bp.route("/rotate_characteristic_marker", methods=["POST"])
 @login_required

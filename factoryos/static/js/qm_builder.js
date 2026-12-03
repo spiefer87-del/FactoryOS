@@ -126,6 +126,8 @@ document.addEventListener("DOMContentLoaded", function(){
                 row.querySelector('.char-number').textContent=index+1;
                 const marker=section.querySelector(`.marker[data-id="${row.dataset.id}"] .marker-number`);
                 if(marker) marker.textContent=index+1;
+                const editor = document.getElementById(`measurement-${row.dataset.id}`)?.closest("details");
+                if(editor) editor.querySelector("summary").textContent = `Prüfmaß ${index + 1} bearbeiten`;
             });
         });
     
@@ -135,14 +137,57 @@ document.addEventListener("DOMContentLoaded", function(){
     
     }
 
-    function appendCharacteristicRow(stage,data){
-        const tbody=stage.closest('.qm-section').querySelector('table tbody');
-        if(!tbody)return;
-        const row=document.createElement('tr');row.className='characteristic-row';row.dataset.id=data.id;
-        [data.number,data.name || 'Neues Merkmal',data.target_value || '',data.tolerance_minus || '',data.tolerance_plus || '',data.unit || ''].forEach((value,index)=>{
-            const cell=document.createElement('td');cell.textContent=value;if(index===0)cell.className='char-number';row.appendChild(cell);
-        });
-        tbody.appendChild(row);
+    function showSavedMarker(wrapper, data){
+        const section = wrapper.closest(".qm-module");
+        const area = wrapper.closest(".qm-drawing-area");
+        const stage = wrapper.querySelector(".drawing-stage");
+        const drawingTop = area.getBoundingClientRect().top;
+
+        const marker = document.createElement("div");
+        marker.className = "marker";
+        marker.dataset.id = data.id;
+        marker.dataset.status = "draft";
+        marker.dataset.rotation = "0";
+        marker.style.left = data.pos_x + "px";
+        marker.style.top = data.pos_y + "px";
+        marker.style.transform = "translate(-50%, -50%) rotate(0deg)";
+        marker.innerHTML = '<div class="marker-circle"><span class="marker-number"></span></div><div class="marker-arrow"></div>';
+        marker.querySelector(".marker-number").textContent = data.number;
+        stage.appendChild(marker);
+        initializeMarker(marker);
+
+        const row = section.querySelector(".qm-dimension-legacy tbody").insertRow();
+        row.className = "characteristic-row";
+        row.dataset.id = data.id;
+        row.insertCell().className = "char-number";
+        row.cells[0].textContent = data.number;
+        for (const value of [data.name, data.target_value, data.tolerance_minus, data.tolerance_plus, data.unit]) {
+            row.insertCell().textContent = value ?? "";
+        }
+        section.querySelector("[data-qm-add-measurement]").insertAdjacentHTML("beforebegin", data.measurement_editor);
+
+        const readiness = document.querySelector("[data-qm-readiness]");
+        if (readiness) {
+            readiness.querySelector("summary").textContent = `Noch ${data.readiness.length} Hinweise vor der Prüfung/Freigabe`;
+            const messages = data.readiness.map(message => {
+                const item = document.createElement("li");
+                item.textContent = message;
+                return item;
+            });
+            readiness.querySelector("ul").replaceChildren(...messages);
+            readiness.hidden = messages.length === 0;
+        }
+
+        const history = document.querySelector("[data-qm-history]");
+        if (history) {
+            const fragment = document.createElement("template");
+            fragment.innerHTML = data.history;
+            history.querySelector("ol").replaceWith(fragment.content.querySelector("ol"));
+        }
+
+        // If the readiness box above changes height, keep the drawing in view.
+        const shift = area.getBoundingClientRect().top - drawingTop;
+        if (shift) window.scrollBy({top: shift, behavior: "instant"});
     }
 
     function getPixelCoordinates(wrapper, clientX, clientY){
@@ -291,6 +336,7 @@ document.addEventListener("DOMContentLoaded", function(){
                         // ======================================
                     
                         marker.remove()
+                        document.getElementById(`measurement-${marker.dataset.id}`)?.closest("details").remove()
                     
                         // ======================================
                         // NUMMERN AKTUALISIEREN
@@ -495,49 +541,6 @@ document.addEventListener("DOMContentLoaded", function(){
 
             else{
 
-                const area =
-                    wrapper.closest(".qm-drawing-area")
-
-                if(area){
-
-                    const allAreas =
-                        document.querySelectorAll(
-                            ".qm-drawing-area"
-                        )
-
-                    const areaIndex =
-                        Array.from(allAreas)
-                        .indexOf(area)
-
-                    const storageKey =
-                        `qm_zoom_state_${areaIndex}`
-
-                    const existing =
-                        JSON.parse(
-                            localStorage.getItem(storageKey)
-                            || "{}"
-                        )
-
-                    saveZoomState(
-                        storageKey,
-                        area,
-                        existing.zoom || 1,
-                        {
-
-                            markerX: coords.x,
-                            markerY: coords.y,
-
-                            viewportOffsetX:
-                                e.clientX
-                                - area.getBoundingClientRect().left,
-
-                            viewportOffsetY:
-                                e.clientY
-                                - area.getBoundingClientRect().top
-                        }
-                    )
-                }
-
                 qmFetch("/quality/inspection-plans/add_point",{
                     method:"POST",
                     headers:{
@@ -550,47 +553,8 @@ document.addEventListener("DOMContentLoaded", function(){
                     })
                 })
                 .then(response => response.json())
-                .then(data => {
-
-                    const stage =
-                        wrapper.querySelector(".drawing-stage")
-
-                    const marker =
-                        document.createElement("div")
-
-                    marker.className = "marker"
-
-                    marker.dataset.id = data.id
-                    marker.dataset.status = "draft"
-                    marker.dataset.rotation = "0"
-
-                    marker.style.left = coords.x + "px"
-                    marker.style.top = coords.y + "px"
-
-                    marker.style.transform =
-                        "translate(-50%, -50%) rotate(0deg)"
-
-                    marker.innerHTML = `
-                        <div class="marker-circle">
-                            <span class="marker-number">
-                                ${data.number}
-                            </span>
-                        </div>
-
-                        <div class="marker-arrow"></div>
-                    `
-
-                    stage.appendChild(marker)
-
-                    appendCharacteristicRow(stage,data);
-
-                    // ======================================
-                    // EVENTS AKTIVIEREN
-                    // ======================================
-
-                    initializeMarker(marker)
-                    window.location.reload();
-                })
+                .then(data => showSavedMarker(wrapper, data))
+                .catch(error => console.error(error))
             }
         })
     })
@@ -927,79 +891,12 @@ document.addEventListener("DOMContentLoaded", function(){
                 })
                 .then(response => response.json())
                 .then(data => {
-    
-                    // ======================================
-                    // DRAWING STAGE
-                    // ======================================
-    
-                    const wrapper =
-                        document.querySelector(
-                            `.drawing-img[data-section="${data.section_id}"]`
-                        ).closest(".drawing-wrapper")
-    
-                    const stage =
-                        wrapper.querySelector(".drawing-stage")
-    
-                    // ======================================
-                    // MARKER
-                    // ======================================
-    
-                    const marker =
-                        document.createElement("div")
-    
-                    marker.className = "marker"
-    
-                    marker.dataset.id = data.id
-                    marker.dataset.status = "draft"
-                    marker.dataset.rotation = "0"
-    
-                    marker.style.left = data.pos_x + "px"
-                    marker.style.top = data.pos_y + "px"
-    
-                    marker.style.transform =
-                        "translate(-50%, -50%) rotate(0deg)"
-    
-                    marker.innerHTML = `
-                        <div class="marker-circle">
-                            <span class="marker-number">
-                                ${data.number}
-                            </span>
-                        </div>
-    
-                        <div class="marker-arrow"></div>
-                    `
-    
-                    stage.appendChild(marker)
-
-                    // ======================================
-                    // WICHTIG
-                    // ======================================
-                    
-                    marker.style.zIndex = "50"
-                    appendCharacteristicRow(stage,data);
-                    marker.style.pointerEvents = "auto"
-                    
-                    // ======================================
-                    // EVENTS NACH RENDER
-                    // ======================================
-                    
-                    requestAnimationFrame(() => {
-                    
-                        initializeMarker(marker)
-                    
-                    })
-    
-                    // ======================================
-                    // MODAL SCHLIESSEN
-                    // ======================================
-    
-                    document.getElementById(
-                        "characteristicModal"
-                    ).style.display = "none"
-    
-                    characteristicForm.reset()
-                    window.location.reload();
+                    const drawing = document.querySelector(`.drawing-img[data-section="${data.section_id}"]`);
+                    showSavedMarker(drawing.closest(".drawing-wrapper"), data);
+                    document.getElementById("characteristicModal").style.display = "none";
+                    characteristicForm.reset();
                 })
+                .catch(error => console.error(error))
             }
         )
     }

@@ -71,6 +71,30 @@ with app.app_context():
     dimension.drawing_path='drawing.png';dimension.image_width=600;dimension.image_height=300
     dimension.characteristics[0].pos_x=100;dimension.characteristics[0].pos_y=100
     db.session.commit()
+    # Both marker saves return the new editable measurement without a page reload.
+    for action, fields in (
+        ('add_point', {}),
+        ('create_characteristic_with_marker', {'name':'Marker <Test>', 'target_value':'25', 'tolerance_minus':'0', 'tolerance_plus':'0,1', 'unit':'mm'}),
+    ):
+        response=client.post('/quality/inspection-plans/'+action,
+            json={'section_id':dimension.id,'pos_x':30,'pos_y':40,**fields},
+            headers={'X-Access-CSRF':csrf,'X-QM-Revision':revision_token(version)})
+        assert response.status_code==200
+        marker=response.get_json()
+        token=response.headers['X-QM-Revision']
+        editor=marker['measurement_editor']
+        assert marker['section_id']==dimension.id and (marker['pos_x'],marker['pos_y'])==(30,40)
+        assert 'id="measurement-'+str(marker['id'])+'"' in editor
+        assert 'name="revision_token" value="'+token+'"' in editor
+        assert 'data-qm-add-measurement' not in editor
+        assert 'data-qm-history' in marker['history']
+        if fields:
+            assert 'Marker &lt;Test&gt;' in editor and 'Marker &lt;Test&gt;' in marker['history']
+        else:
+            assert any('Prüfmaß' in message and 'unvollständig' in message for message in marker['readiness'])
+        deleted=client.post('/quality/inspection-plans/delete_characteristic_marker',json={'id':marker['id']},
+            headers={'X-Access-CSRF':csrf,'X-QM-Revision':token})
+        assert deleted.status_code==200
     # Update then remove a temporary row, keeping the original checks intact.
     text_section=next(s for s in version.sections if s.section_type=='text')
     post(f'/quality/inspection-plans/section/{text_section.id}/check',{'name':'Temporär','requirement':'lesbar','method':'Sichtkontrolle'})
