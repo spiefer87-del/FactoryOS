@@ -1,5 +1,5 @@
 {% extends 'layout/base.html' %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/quality_plan.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/quality_plan_list.css') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/quality_plan.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/quality_plan_list.css',v='20261207-actions') }}">{% endblock %}
 {% block content %}<div class="quality-plan-list">
 <div class="page-header"><div><h2>Prüfpläne</h2><div class="page-subtitle">Werkzeug- und Artikelzuordnung, Revisionen und Statusübersicht</div></div>{% if can_access('inspection.quality_create') %}<a class="btn-primary" href="{{ url_for('inspection.quality_create') }}">+ Prüfplan erstellen</a>{% endif %}</div>
 {% set labels={'draft':'Entwurf','review':'In Prüfung','released':'Freigegeben','closed':'Geschlossen'} %}
