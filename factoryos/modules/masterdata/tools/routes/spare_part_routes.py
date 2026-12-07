@@ -1,7 +1,9 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
+from sqlalchemy import extract, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -10,12 +12,12 @@ from factoryos.core.services.change_log_service import log_change, same_value, s
 from factoryos.extensions import db
 
 from . import bp
-from ..models import ToolSparePart
+from ..models import Tool, ToolSparePart
 from ..queries.tool_queries import get_tool
+from ..spare_parts import ANNUAL_STAMP, CATEGORIES, canonical_category
 
 
-CATEGORIES = ("Jahresstempel", "Datumsstempel", "Auswerfer", "Dichtungen",
-              "Heißkanal", "Einsätze", "Führungen", "Sonstiges")
+CATALOG_FILTERS = ("q", "category", "status", "year")
 
 TEXT_FIELDS = {
     "name": ("Bezeichnung", 150, True),
@@ -26,7 +28,7 @@ TEXT_FIELDS = {
     "position": ("Einbauposition", 100, False),
     "note": ("Notiz", 1000, False),
 }
-FIELDS = (*TEXT_FIELDS, "interval_months", "next_replacement", "archived")
+FIELDS = (*TEXT_FIELDS, "interval_months", "next_replacement", "quantity_per_change", "archived")
 
 
 def read_part(form, editing):
@@ -38,6 +40,16 @@ def read_part(form, editing):
         if len(value) > length:
             raise ValueError(f"{label} darf höchstens {length} Zeichen enthalten.")
         values[key] = value
+
+    values["category"] = canonical_category(values["category"])
+
+    raw_quantity = form.get("quantity_per_change", "").strip()
+    try:
+        quantity = int(raw_quantity) if raw_quantity else None
+        if quantity is not None and not 1 <= quantity <= 1_000_000:
+            raise ValueError
+    except ValueError:
+        raise ValueError("Stück je Wechsel muss zwischen 1 und 1.000.000 liegen.") from None
 
     raw_interval = form.get("interval_months", "").strip()
     try:
@@ -53,8 +65,62 @@ def read_part(form, editing):
     except ValueError:
         raise ValueError("Bitte ein gültiges Datum für den nächsten Wechsel eingeben.") from None
 
-    return dict(values, interval_months=interval, next_replacement=due_date,
+    return dict(values, interval_months=interval, next_replacement=due_date, quantity_per_change=quantity,
                 archived=editing and form.get("archived") == "1")
+
+
+@bp.get("/spare-parts")
+@login_required
+def spare_parts_list():
+    today = datetime.now(ZoneInfo("Europe/Berlin")).date()
+    part = ToolSparePart
+    search = request.args.get("q", "").strip()[:200]
+    category = canonical_category(request.args.get("category", "")[:80])
+    status = request.args.get("status", "active")
+    if status not in ("active", "archived", "all"):
+        status = "active"
+    year = request.args.get("year", "")
+    if year != "undated" and not (len(year) == 4 and year.isascii() and year.isdigit() and int(year) > 0):
+        year = ""
+
+    stored_categories = db.session.execute(select(part.category).distinct()).scalars()
+    categories = sorted(set(CATEGORIES).union(stored_categories), key=str.casefold)
+    date_year = extract("year", part.next_replacement)
+    recorded_years = db.session.execute(select(date_year).where(part.next_replacement.is_not(None)).distinct()).scalars()
+    years = sorted({str(number).zfill(4) for number in (*recorded_years, today.year, today.year + 1)})
+    if year and year != "undated" and year not in years:
+        years = sorted([*years, year])
+
+    query = select(part, Tool).join(Tool, part.tool_id == Tool.id)
+    if category:
+        query = query.where(part.category == category)
+    if status != "all":
+        query = query.where(part.archived.is_(status == "archived"))
+    if year == "undated":
+        query = query.where(part.next_replacement.is_(None))
+    elif year:
+        query = query.where(date_year == int(year))
+    rows = db.session.execute(query.order_by(Tool.tool_no, part.name, part.part_no, part.id)).all()
+    if search:
+        terms = search.casefold().split()
+        rows = [(item, tool) for item, tool in rows if matches_catalog_search(item, tool, terms)]
+
+    active = [item for item, _ in rows if not item.archived] if category == ANNUAL_STAMP else []
+    return render_template(
+        "masterdata/tools/spare_parts_list.html", rows=rows, categories=categories, years=years,
+        filters=dict(q=search, category=category, status=status, year=year),
+        annual_stamp=ANNUAL_STAMP, today=today, active_count=len(active),
+        tool_count=len({item.tool_id for item in active}),
+        known_quantity=sum(item.quantity_per_change or 0 for item in active),
+        missing_quantity=sum(item.quantity_per_change is None for item in active),
+    )
+
+
+def matches_catalog_search(part, tool, terms):
+    fields = (tool.tool_no, tool.external_tool_no, tool.name, part.name, part.category,
+              part.part_no, part.supplier, part.supplier_part_no, part.position, part.note)
+    text = " ".join(field for field in fields if field).casefold()
+    return all(term in text for term in terms)
 
 
 @bp.route("/<int:tool_id>/spare-parts/new", methods=["GET", "POST"])
@@ -64,6 +130,11 @@ def spare_part(tool_id, part_id=None):
     tool = get_tool(tool_id)
     part = ToolSparePart.query.filter_by(id=part_id, tool_id=tool.id).first_or_404() if part_id is not None else None
     values = snapshot(part, FIELDS) if part is not None else {}
+    back = url_for("tools.detail", tool_id=tool_id, _anchor="ersatzteile")
+    if request.args.get("from_catalog") == "1":
+        back = url_for("tools.spare_parts_list", **{
+            key: request.args[key][:200] for key in CATALOG_FILTERS if key in request.args
+        })
     error = None
     status = 200
     version = part.version if part is not None else None
@@ -117,9 +188,9 @@ def spare_part(tool_id, part_id=None):
                 status = 409
             else:
                 flash("Ersatzteil gespeichert.", "success")
-                return redirect(url_for("tools.detail", tool_id=tool_id, _anchor="ersatzteile"), code=303)
+                return redirect(back, code=303)
         values = {**request.form, "archived": request.form.get("archived") == "1"}
 
     return render_template("masterdata/tools/spare_part_form.html", tool=tool, part_id=part_id,
                            values=values, version=version, categories=CATEGORIES,
-                           text_fields=TEXT_FIELDS, error=error), status
+                           text_fields=TEXT_FIELDS, error=error, back=back), status

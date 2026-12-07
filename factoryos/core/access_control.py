@@ -8,7 +8,7 @@ from .auth import has_permission, is_system_admin
 READ = {
     "articles": {"dashboard", "list", "detail", "history"},
     "customers": {"overview", "detail"},
-    "tools": {"dashboard", "list_tools", "detail", "search", "download_document"},
+    "tools": {"dashboard", "list_tools", "detail", "search", "download_document", "spare_parts_list"},
     "orders": {"dashboard", "overview", "detail"},
     "sampling": {"overview", "detail"},
     "production": {"dashboard", "booking_dashboard"},

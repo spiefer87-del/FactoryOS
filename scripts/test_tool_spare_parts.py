@@ -128,7 +128,103 @@ def run_test(folder):
             raise AssertionError("Entfernen eines Werkzeugs mit Ersatzteilen wurde nicht blockiert.")
 
 
+def test_catalog(folder):
+    database = Path(folder) / "legacy-test.db"
+    Config.SQLALCHEMY_DATABASE_URI = f"sqlite:///{database}"
+    Config.FACTORYOS_STORAGE_ROOT = str(Path(folder) / "storage")
+    Config.SESSION_COOKIE_SECURE = False
+    with redirect_stdout(StringIO()):
+        app = create_app()
+    app.config["TESTING"] = True
+
+    with app.app_context():
+        db.create_all()
+        ToolSparePart.__table__.drop(db.engine)
+        admin = User(username="catalog-admin", password_hash="unused",
+                     role=Role(name="admin", active=True), active=True)
+        reader = User(username="catalog-reader", password_hash="unused", active=True,
+                      role=Role(name="catalog-reader", active=True, permissions=[Permission(name="tools.view")]))
+        observer = User(username="catalog-observer", password_hash="unused", active=True)
+        tool = Tool(tool_no="WK-1", name="Werkzeug Eins")
+        other = Tool(tool_no="WK-2")
+        db.session.add_all([admin, reader, observer, tool, other])
+        db.session.commit()
+        tool_id, other_id = tool.id, other.id
+        admin_id, reader_id, observer_id = admin.id, reader.id, observer.id
+        with db.engine.begin() as connection:
+            connection.exec_driver_sql("""
+                CREATE TABLE tool_spare_parts (
+                    id INTEGER PRIMARY KEY, tool_id INTEGER NOT NULL REFERENCES tools(id),
+                    name VARCHAR(150) NOT NULL, category VARCHAR(80) NOT NULL,
+                    part_no VARCHAR(100) NOT NULL, supplier VARCHAR(150), supplier_part_no VARCHAR(100),
+                    position VARCHAR(100) NOT NULL, interval_months INTEGER CHECK (interval_months BETWEEN 1 AND 120),
+                    next_replacement DATE, note VARCHAR(1000), archived BOOLEAN NOT NULL, version INTEGER NOT NULL,
+                    UNIQUE (tool_id, part_no, position)
+                )
+            """)
+            connection.exec_driver_sql("""
+                INSERT INTO tool_spare_parts
+                    (id, tool_id, name, category, part_no, position, archived, version, next_replacement)
+                VALUES (1, ?, 'Alter Ring', 'Datumsstempel', 'A-1', 'Nest 1', 0, 3, '2026-12-15'),
+                       (2, ?, 'Alter Einsatz', 'datumstempel ', 'A-1', 'Nest 2', 0, 4, '2026-12-15'),
+                       (3, ?, 'Archivierter Stempel', 'Jahresstempel', 'ALT-3', '', 1, 1, '2026-12-15'),
+                       (4, ?, 'Dichtung', 'Sonderkategorie', 'D-1', '', 0, 1, NULL)
+            """, (tool_id, other_id, other_id, tool_id))
+        run_upgrade(check_only=True)
+        assert "quantity_per_change" not in {col["name"] for col in inspect(db.engine).get_columns("tool_spare_parts")}
+        run_upgrade(backup=True)
+        run_upgrade()
+        with sqlite3.connect(next((Path(folder) / "backups").glob("before_tool_spare_parts_*.db"))) as backup:
+            assert backup.execute("SELECT category FROM tool_spare_parts WHERE id=1").fetchone()[0] == "Datumsstempel"
+        assert db.session.get(ToolSparePart, 1).category == "Jahresstempel"
+        assert db.session.get(ToolSparePart, 1).version == 4
+        assert db.session.get(ToolSparePart, 2).version == 5
+        assert db.session.get(ToolSparePart, 4).category == "Sonderkategorie"
+        assert db.session.get(ToolSparePart, 1).quantity_per_change is None
+
+    owner = client_for(app, admin_id)
+    reader = client_for(app, reader_id)
+    observer = client_for(app, observer_id)
+    catalog = "/masterdata/tools/spare-parts"
+    assert catalog in reader.get("/masterdata/tools/").text
+    assert observer.get(catalog).status_code == 403
+    response = reader.get(catalog)
+    assert response.status_code == 200 and 'id="spare-parts-table"' in response.text
+    assert "Datumsstempel" not in response.text and "Sonderkategorie" in response.text
+    assert "Archivierter Stempel" not in response.text
+
+    create = f"/masterdata/tools/{tool_id}/spare-parts/new"
+    payload = dict(access_csrf="test-csrf", category=" Datum-Stempel ", name="Neuer Ring",
+                   part_no="001-A", supplier="Stempellieferant", quantity_per_change="5",
+                   position="Nest 3", next_replacement="2026-12-31")
+    assert owner.post(create, data={**payload, "quantity_per_change": "0"}).status_code == 422
+    assert owner.post(create, data=payload).status_code == 303
+    assert owner.post(create, data={**payload, "part_no": "001-B", "name": "Terminlos", "next_replacement": ""}).status_code == 303
+    filters = "category=Jahresstempel&year=2026&status=all"
+    response = owner.get(f"{catalog}?{filters}")
+    assert response.status_code == 200
+    assert "3 aktive Positionen an 2 Werkzeugen" in response.text
+    assert "5 Stück erfasst" in response.text and "Menge fehlt bei 2 Positionen." in response.text
+    assert "Archivierter Stempel" in response.text and "Terminlos" not in response.text
+    assert "Terminlos" in reader.get(f"{catalog}?category=Jahresstempel&year=undated").text
+    assert "Alter Ring" not in reader.get(f"{catalog}?status=archived").text
+    response = reader.get(f"{catalog}?q=wk-1+stempellieferant&year=2026")
+    assert "Neuer Ring" in response.text and "Alter Ring" not in response.text
+    assert "/spare-parts/5/edit" not in response.text
+
+    update = f"/masterdata/tools/{tool_id}/spare-parts/5/edit?from_catalog=1&{filters}"
+    response = owner.get(update)
+    assert response.status_code == 200
+    assert 'value="Jahresstempel"' in response.text
+    result = owner.post(update, data={**payload, "quantity_per_change": "7", "version": "1"})
+    assert result.status_code == 303 and result.location.startswith(f"{catalog}?")
+    assert "year=2026" in result.location and "status=all" in result.location
+    assert "7 Stück erfasst" in owner.get(result.location).text
+
+
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="factoryos-spare-parts-") as directory:
         run_test(directory)
-    print("Werkzeug-Ersatzteile erfolgreich geprüft.")
+    with TemporaryDirectory(prefix="factoryos-spare-parts-catalog-") as directory:
+        test_catalog(directory)
+    print("Werkzeug-Ersatzteile und Übersicht erfolgreich geprüft.")

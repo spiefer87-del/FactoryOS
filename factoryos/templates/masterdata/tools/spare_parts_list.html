@@ -1,0 +1,115 @@
+{% extends "layout/base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Ersatzteile</h2>
+    <div class="page-actions">
+        <a class="btn-secondary" href="{{ url_for('tools.dashboard') }}">← Werkzeuge</a>
+    </div>
+</div>
+
+<div class="fos-table-wrapper spare-parts-catalog">
+    <form method="get" class="fos-table-toolbar spare-parts-filters">
+        <div class="form-group">
+            <label for="spare-parts-query">Suche</label>
+            <input id="spare-parts-query" type="search" name="q" value="{{ filters.q }}" maxlength="200"
+                   placeholder="Werkzeug, Teilenummer, Lieferant …">
+        </div>
+        <div class="form-group">
+            <label for="spare-parts-category">Kategorie</label>
+            <select id="spare-parts-category" name="category">
+                <option value="">Alle Kategorien</option>
+                {% for category in categories %}
+                <option value="{{ category }}"{% if filters.category == category %} selected{% endif %}>{{ category }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="spare-parts-year">Wechseljahr</label>
+            <select id="spare-parts-year" name="year">
+                <option value="">Alle Termine</option>
+                {% for year in years %}
+                <option value="{{ year }}"{% if filters.year == year %} selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+                <option value="undated"{% if filters.year == 'undated' %} selected{% endif %}>Ohne Wechseltermin</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="spare-parts-status">Status</label>
+            <select id="spare-parts-status" name="status">
+                <option value="active"{% if filters.status == 'active' %} selected{% endif %}>Aktiv</option>
+                <option value="archived"{% if filters.status == 'archived' %} selected{% endif %}>Archiviert</option>
+                <option value="all"{% if filters.status == 'all' %} selected{% endif %}>Alle</option>
+            </select>
+        </div>
+        <div class="page-actions">
+            <button type="submit" class="btn-primary">Filtern</button>
+            <a class="btn-secondary" href="{{ url_for('tools.spare_parts_list') }}">Zurücksetzen</a>
+        </div>
+    </form>
+
+    <p class="spare-parts-result">{{ rows | length }} {{ 'Ersatzteil gefunden' if rows | length == 1 else 'Ersatzteile gefunden' }}</p>
+    {% if filters.category == annual_stamp and filters.status != 'archived' and active_count %}
+    <div class="detail-item spare-parts-result">
+        <strong>Jahresstempel · Bedarf für den nächsten Wechsel</strong>
+        <div>{{ active_count }} aktive {{ 'Position' if active_count == 1 else 'Positionen' }} an {{ tool_count }} {{ 'Werkzeug' if tool_count == 1 else 'Werkzeugen' }}</div>
+        {% if known_quantity %}
+        <div>{{ '{:,}'.format(known_quantity).replace(',', '.') }} Stück erfasst</div>
+        {% endif %}
+        {% if missing_quantity %}
+        <div>Menge fehlt bei {{ missing_quantity }} {{ 'Position' if missing_quantity == 1 else 'Positionen' }}.</div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if rows %}
+    {% set can_edit = can_access('tools.spare_part') %}
+    <div class="fos-table-container" tabindex="0" role="region" aria-label="Ersatzteiltabelle">
+        <table class="fos-table" id="spare-parts-table">
+            <thead>
+                <tr>
+                    {% for label in ('Werkzeug', 'Ersatzteil', 'Kategorie', 'Ersatzteilnummer', 'Lieferant',
+                                    'Bestellnummer', 'Einbauposition', 'Stück je Wechsel', 'Nächster Wechsel', 'Status') %}
+                    <th scope="col">{{ label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for part, tool in rows %}
+                <tr>
+                    <td>
+                        <a class="table-main-link" href="{{ url_for('tools.detail', tool_id=tool.id, _anchor='ersatzteile') }}">{{ tool.tool_no }}</a>
+                        {% if tool.name %}<div>{{ tool.name }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if can_edit %}
+                        <a class="table-main-link"
+                           href="{{ url_for('tools.spare_part', tool_id=tool.id, part_id=part.id, from_catalog='1', **filters) }}">{{ part.name }}</a>
+                        {% else %}{{ part.name }}{% endif %}
+                    </td>
+                    <td>{{ part.category }}</td>
+                    <td>{{ part.part_no }}</td>
+                    <td>{{ part.supplier or '-' }}</td>
+                    <td>{{ part.supplier_part_no or '-' }}</td>
+                    <td>{{ part.position or '-' }}</td>
+                    <td>{{ part.quantity_per_change if part.quantity_per_change is not none else '-' }}</td>
+                    <td>
+                        {% if part.next_replacement %}
+                        <time datetime="{{ part.next_replacement.isoformat() }}">{{ part.next_replacement.strftime('%d.%m.%Y') }}</time>
+                        {% if not part.archived and part.next_replacement <= today %}
+                        <div><span class="status-badge status-wartung">{{ 'Überfällig' if part.next_replacement < today else 'Heute fällig' }}</span></div>
+                        {% endif %}
+                        {% else %}-{% endif %}
+                    </td>
+                    <td><span class="status-badge {{ 'status-aktiv' if not part.archived else '' }}">{{ 'Archiviert' if part.archived else 'Aktiv' }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="fos-pagination" data-table="spare-parts-table"></div>
+    {% else %}
+    <p class="spare-parts-result empty-state">Keine passenden Ersatzteile gefunden.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -22,7 +22,7 @@ href="/static/css/qm_builder.css">
 {% block styles %}{% endblock %}
 {% set is_masterdata = request.blueprint in ['masterdata', 'articles', 'customers', 'tools', 'machines', 'materials'] %}
 {% if is_masterdata %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/masterdata_theme.css', v='20261207-spare-parts') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/masterdata_theme.css', v='20261207-spare-parts-catalog') }}">
 {% endif %}
     
 

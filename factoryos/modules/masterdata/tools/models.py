@@ -90,6 +90,7 @@ class ToolSparePart(db.Model):
     position = db.Column(db.String(100), nullable=False)
     interval_months = db.Column(db.Integer)
     next_replacement = db.Column(db.Date)
+    quantity_per_change = db.Column(db.Integer)
     note = db.Column(db.String(1000))
     archived = db.Column(db.Boolean, nullable=False, default=False)
     version = db.Column(db.Integer, nullable=False, default=1)
@@ -97,5 +98,6 @@ class ToolSparePart(db.Model):
     __mapper_args__ = {"version_id_col": version}
     __table_args__ = (
         db.UniqueConstraint("tool_id", "part_no", "position", name="uq_tool_spare_part_position"),
+        db.CheckConstraint("quantity_per_change > 0", name="ck_tool_spare_part_quantity"),
         db.CheckConstraint("interval_months BETWEEN 1 AND 120", name="ck_tool_spare_part_interval"),
     )

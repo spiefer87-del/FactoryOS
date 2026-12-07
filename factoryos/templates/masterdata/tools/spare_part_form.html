@@ -1,7 +1,6 @@
 {% extends "layout/base.html" %}
 
 {% block content %}
-{% set back = url_for('tools.detail', tool_id=tool.id, _anchor='ersatzteile') %}
 <div class="page-header">
     <div>
         <h2>{{ 'Ersatzteil bearbeiten' if part_id is not none else 'Ersatzteil hinzufügen' }}</h2>
@@ -29,7 +28,7 @@
                 <datalist id="spare-part-categories">
                     {% for category in categories %}<option value="{{ category }}"></option>{% endfor %}
                 </datalist>
-                <small id="category-hint">Vorschlag wählen oder eigene Kategorie eingeben.</small>
+                <small id="category-hint">Datumsstempel werden unter Jahresstempel geführt. Für andere Ersatzteile kannst du eine eigene Kategorie eingeben.</small>
                 {% endif %}
             </div>
             {% endfor %}
@@ -42,6 +41,11 @@
                 <label for="next_replacement">Nächster Wechseltermin</label>
                 <input type="date" id="next_replacement" name="next_replacement"
                        value="{{ values.get('next_replacement') or '' }}">
+            </div>
+            <div class="form-group">
+                <label for="quantity_per_change">Stück je Wechsel</label>
+                <input type="number" id="quantity_per_change" name="quantity_per_change" min="1" max="1000000" step="1"
+                       value="{{ values.get('quantity_per_change') or '' }}">
             </div>
             <div class="form-group full">
                 <label for="note">Notiz</label>

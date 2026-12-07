@@ -97,6 +97,12 @@
     </a>
 
 
+    <a href="{{ url_for('tools.spare_parts_list') }}" class="dashboard-card">
+        <div class="card-icon">⚙️</div>
+        <div class="card-title">Ersatzteile</div>
+        <div class="card-desc">Ersatzteile aller Werkzeuge durchsuchen und Wechseltermine prüfen</div>
+    </a>
+
     {% if can_import_tools_excel|default(false) %}
 
         <a

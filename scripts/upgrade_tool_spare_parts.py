@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from factoryos.extensions import db
 from factoryos.modules.masterdata.tools.models import ToolSparePart
+from factoryos.modules.masterdata.tools.spare_parts import canonical_category
 
 
 def run_upgrade(check_only=False, backup=False):
@@ -22,9 +23,12 @@ def run_upgrade(check_only=False, backup=False):
         raise RuntimeError("Werkzeugtabelle fehlt. Bitte das bestehende FactoryOS-Verzeichnis prüfen.")
 
     table = ToolSparePart.__table__
+    add_quantity = False
     if inspector.has_table(table.name):
         columns = {column["name"] for column in inspector.get_columns(table.name)}
-        if not set(table.columns.keys()).issubset(columns):
+        missing = set(table.columns.keys()) - columns
+        add_quantity = missing == {"quantity_per_change"}
+        if missing and not add_quantity:
             raise RuntimeError("Vorhandene Ersatzteiltabelle ist nicht kompatibel.")
     if check_only:
         print("Datenbankstruktur für Werkzeug-Ersatzteile geprüft.")
@@ -47,7 +51,22 @@ def run_upgrade(check_only=False, backup=False):
         print(f"Datenbanksicherung: {target}")
 
     with db.engine.begin() as connection:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
         table.create(bind=connection, checkfirst=True)
+        if add_quantity:
+            connection.exec_driver_sql(
+                "ALTER TABLE tool_spare_parts ADD COLUMN quantity_per_change INTEGER CHECK (quantity_per_change > 0)"
+            )
+        categories = connection.execute(table.select().with_only_columns(table.c.category).distinct()).scalars().all()
+        normalized = 0
+        for category in categories:
+            canonical = canonical_category(category)
+            if canonical != category:
+                result = connection.execute(
+                    table.update().where(table.c.category == category)
+                    .values(category=canonical, version=table.c.version + 1)
+                )
+                normalized += result.rowcount
         connection.exec_driver_sql("""
             CREATE TRIGGER IF NOT EXISTS preserve_tool_spare_parts
             BEFORE DELETE ON tools
@@ -64,7 +83,7 @@ def run_upgrade(check_only=False, backup=False):
                 SELECT RAISE(ABORT, 'Werkzeug fuer Ersatzteil fehlt');
             END
         """)
-    print("Werkzeug-Ersatzteile eingerichtet.")
+    print(f"Werkzeug-Ersatzteile eingerichtet. Kategorien vereinheitlicht: {normalized}.")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@
         {% if part.supplier or part.supplier_part_no %}
         <div>Lieferant: {{ part.supplier or '—' }}{% if part.supplier_part_no %} · Bestellnr. {{ part.supplier_part_no }}{% endif %}</div>
         {% endif %}
+        {% if part.quantity_per_change %}<div>Stück je Wechsel: {{ part.quantity_per_change }}</div>{% endif %}
         {% if part.position %}<div>Einbauposition: {{ part.position }}</div>{% endif %}
         {% if part.interval_months %}<div>Wechselintervall: {{ part.interval_months }} {{ 'Monat' if part.interval_months == 1 else 'Monate' }}</div>{% endif %}
         {% if part.next_replacement %}
@@ -32,11 +33,12 @@
 <section id="ersatzteile" class="detail-card" aria-labelledby="spare-parts-heading">
     <div class="page-header">
         <h3 id="spare-parts-heading" class="section-title">Ersatzteile</h3>
-        {% if can_access('tools.spare_part') %}
         <div class="page-actions">
+            <a class="btn-secondary" href="{{ url_for('tools.spare_parts_list', q=tool.tool_no) }}">Ersatzteilübersicht</a>
+            {% if can_access('tools.spare_part') %}
             <a class="btn-primary" href="{{ url_for('tools.spare_part', tool_id=tool.id) }}">+ Ersatzteil hinzufügen</a>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
     {% set active_parts = spare_parts | rejectattr('archived') | list %}
     {% if active_parts %}
