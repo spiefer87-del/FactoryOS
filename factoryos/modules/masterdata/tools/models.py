@@ -75,3 +75,27 @@ class ToolImage(db.Model):
     is_primary = db.Column(db.Boolean, default=False)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ToolSparePart(db.Model):
+    __tablename__ = "tool_spare_parts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tool_id = db.Column(db.Integer, db.ForeignKey("tools.id"), nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    category = db.Column(db.String(80), nullable=False)
+    part_no = db.Column(db.String(100), nullable=False)
+    supplier = db.Column(db.String(150))
+    supplier_part_no = db.Column(db.String(100))
+    position = db.Column(db.String(100), nullable=False)
+    interval_months = db.Column(db.Integer)
+    next_replacement = db.Column(db.Date)
+    note = db.Column(db.String(1000))
+    archived = db.Column(db.Boolean, nullable=False, default=False)
+    version = db.Column(db.Integer, nullable=False, default=1)
+
+    __mapper_args__ = {"version_id_col": version}
+    __table_args__ = (
+        db.UniqueConstraint("tool_id", "part_no", "position", name="uq_tool_spare_part_position"),
+        db.CheckConstraint("interval_months BETWEEN 1 AND 120", name="ck_tool_spare_part_interval"),
+    )

@@ -148,3 +148,9 @@
     .masterdata-theme .md-activities,.masterdata-theme .article-activities {padding:16px}
     .masterdata-theme summary span {display:none}
 }
+
+.masterdata-theme #ersatzteile {scroll-margin-top:80px}
+.masterdata-theme #ersatzteile .section-title {margin:0}
+.masterdata-theme #ersatzteile h4 {margin:0 0 6px}
+.masterdata-theme .spare-parts-archive {margin-top:16px}
+.masterdata-theme .spare-parts-archive summary {cursor:pointer;margin-bottom:12px}

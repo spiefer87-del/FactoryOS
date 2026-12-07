@@ -1,0 +1,54 @@
+{% macro part_cards(parts) %}
+<div class="detail-grid">
+    {% for part in parts %}
+    <article class="detail-item">
+        <h4 class="detail-value">{{ part.name }}</h4>
+        <div>{{ part.category }} · {{ part.part_no }}</div>
+        {% if part.supplier or part.supplier_part_no %}
+        <div>Lieferant: {{ part.supplier or '—' }}{% if part.supplier_part_no %} · Bestellnr. {{ part.supplier_part_no }}{% endif %}</div>
+        {% endif %}
+        {% if part.position %}<div>Einbauposition: {{ part.position }}</div>{% endif %}
+        {% if part.interval_months %}<div>Wechselintervall: {{ part.interval_months }} {{ 'Monat' if part.interval_months == 1 else 'Monate' }}</div>{% endif %}
+        {% if part.next_replacement %}
+        <div>
+            Nächster Wechsel: {{ part.next_replacement.strftime('%d.%m.%Y') }}
+            {% if not part.archived and part.next_replacement <= today %}
+                <strong class="status-badge status-wartung">{{ 'Überfällig' if part.next_replacement < today else 'Heute fällig' }}</strong>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% if part.note %}<div>{{ part.note }}</div>{% endif %}
+        {% if can_access('tools.spare_part') %}
+        <div class="detail-footer">
+            <a class="btn-small btn-edit" href="{{ url_for('tools.spare_part', tool_id=tool.id, part_id=part.id) }}"
+               aria-label="Ersatzteil {{ part.name }} bearbeiten">Bearbeiten</a>
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+<section id="ersatzteile" class="detail-card" aria-labelledby="spare-parts-heading">
+    <div class="page-header">
+        <h3 id="spare-parts-heading" class="section-title">Ersatzteile</h3>
+        {% if can_access('tools.spare_part') %}
+        <div class="page-actions">
+            <a class="btn-primary" href="{{ url_for('tools.spare_part', tool_id=tool.id) }}">+ Ersatzteil hinzufügen</a>
+        </div>
+        {% endif %}
+    </div>
+    {% set active_parts = spare_parts | rejectattr('archived') | list %}
+    {% if active_parts %}
+        {{ part_cards(active_parts) }}
+    {% else %}
+        <div class="empty-state">Für dieses Werkzeug sind keine aktiven Ersatzteile hinterlegt.</div>
+    {% endif %}
+    {% set archived_parts = spare_parts | selectattr('archived') | list %}
+    {% if archived_parts %}
+    <details class="spare-parts-archive">
+        <summary>Archivierte Ersatzteile ({{ archived_parts | length }})</summary>
+        {{ part_cards(archived_parts) }}
+    </details>
+    {% endif %}
+</section>

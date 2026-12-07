@@ -55,6 +55,8 @@ def activity_feed(entity_type=None, limit='50', actor=None, search=''):
         ordinary=ordinary.filter(~ChangeLog.entity_type.in_(('gauge','qm_plan')))
     if not has_permission(current_user,'inventory.view'):
         ordinary=ordinary.filter(ChangeLog.entity_type!='inventory')
+    if not has_permission(current_user, 'tools.view'):
+        ordinary = ordinary.filter(or_(ChangeLog.category.is_(None), ChangeLog.category != 'tool_spare_parts'))
     # Respect project visibility if a previous extension wrote generic project logs.
     if visible_ids is None:
         ordinary = ordinary.filter(ChangeLog.entity_type != 'project')

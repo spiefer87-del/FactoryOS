@@ -12,6 +12,7 @@ from .create_routes import *
 from .edit_routes import *
 from .delete_routes import *
 from .detail_routes import *
+from . import spare_part_routes
 from .search_routes import *
 from .image_routes import *
 from .document_routes import *

@@ -16,7 +16,9 @@ ENTITY_LABELS = {'article':'Artikel','tool':'Werkzeug','machine':'Maschine','mat
     'order':'Auftrag','sampling':'Musterung','project':'Projekt','customer':'Kunde',
     'user':'Benutzer','role':'Rolle','gauge':'Messmittel','qm_plan':'Prüfplan',
     'inventory':'Lagerjournal','calendar':'Produktionskalender'}
-ACTION_LABELS = {'create':'Angelegt','update':'Geändert','delete':'Gelöscht','import':'Importiert',
+ACTION_LABELS = {
+    'spare_part_create':'Ersatzteil hinzugefügt','spare_part_update':'Ersatzteil geändert',
+    'spare_part_archive':'Ersatzteil archiviert','spare_part_restore':'Ersatzteil reaktiviert','create':'Angelegt','update':'Geändert','delete':'Gelöscht','import':'Importiert',
     'complete':'Abgeschlossen','link_tools':'Werkzeuge zugeordnet','status_update':'Status geändert',
     'tool_status_update':'Werkzeugstatus geändert','password_change':'Passwort geändert',
     'permissions_update':'Berechtigungen geändert','start_review':'Zur Prüfung eingereicht',
@@ -138,7 +140,7 @@ def present_change_logs(logs):
         if field=='reason_code':
             from factoryos.modules.production.services.idle_context_service import WAIT_REASONS
             return WAIT_REASONS.get(raw,raw)
-        if field in DATE_FIELDS or field in ('date','last_calibration','next_calibration','calibration_date'):
+        if field in DATE_FIELDS or field in ('date','last_calibration','next_calibration','calibration_date','next_replacement'):
             try:return datetime.fromisoformat(raw).strftime('%d.%m.%Y')
             except ValueError:pass
         if field.endswith(('_at','_utc','_local')) or field in ('start','end','start_time','end_time'):

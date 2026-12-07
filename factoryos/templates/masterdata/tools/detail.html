@@ -12,6 +12,7 @@
     </div>
 
     <div class="page-actions">
+        <a class="btn-small btn-edit" href="#ersatzteile">Ersatzteile</a>
         {% if can_access('projects.tool_history') %}
         <a class="btn-small btn-edit" href="{{ url_for('projects.tool_history',tool_id=tool.id) }}">Reparatur / Wartung · Teilehistorie</a>
         {% endif %}
@@ -128,6 +129,8 @@
 </div>
 
 
+
+{% include "masterdata/tools/spare_parts.html" %}
 
 <!-- ================================= -->
 <!-- TECHNISCHE DATEN -->

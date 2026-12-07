@@ -1,0 +1,66 @@
+{% extends "layout/base.html" %}
+
+{% block content %}
+{% set back = url_for('tools.detail', tool_id=tool.id, _anchor='ersatzteile') %}
+<div class="page-header">
+    <div>
+        <h2>{{ 'Ersatzteil bearbeiten' if part_id is not none else 'Ersatzteil hinzufügen' }}</h2>
+        <div class="page-subtitle">Werkzeug {{ tool.tool_no }}{% if tool.name %} · {{ tool.name }}{% endif %}</div>
+    </div>
+    <div class="page-actions">
+        <a class="btn-secondary" href="{{ back }}">← Ersatzteile</a>
+    </div>
+</div>
+
+<div class="form-card">
+    {% if error %}<p class="flash flash-danger" role="alert">{{ error }}</p>{% endif %}
+    <form method="post">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        {% if part_id is not none %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+        <div class="form-grid">
+            {% for key, (label, length, required) in text_fields.items() if key != 'note' %}
+            <div class="form-group">
+                <label for="{{ key }}">{{ label }}{% if required %} *{% endif %}</label>
+                <input id="{{ key }}" name="{{ key }}" value="{{ values.get(key) or '' }}"
+                       maxlength="{{ length }}"{% if required %} required{% endif %}
+                       {% if key == 'category' %} list="spare-part-categories" aria-describedby="category-hint"{% endif %}>
+                {% if key == 'category' %}
+                <datalist id="spare-part-categories">
+                    {% for category in categories %}<option value="{{ category }}"></option>{% endfor %}
+                </datalist>
+                <small id="category-hint">Vorschlag wählen oder eigene Kategorie eingeben.</small>
+                {% endif %}
+            </div>
+            {% endfor %}
+            <div class="form-group">
+                <label for="interval_months">Wechselintervall in Monaten</label>
+                <input type="number" id="interval_months" name="interval_months" min="1" max="120" step="1"
+                       value="{{ values.get('interval_months') or '' }}" placeholder="z. B. 12 bei Jahresstempeln">
+            </div>
+            <div class="form-group">
+                <label for="next_replacement">Nächster Wechseltermin</label>
+                <input type="date" id="next_replacement" name="next_replacement"
+                       value="{{ values.get('next_replacement') or '' }}">
+            </div>
+            <div class="form-group full">
+                <label for="note">Notiz</label>
+                <textarea id="note" name="note" maxlength="{{ text_fields['note'][1] }}">{{ values.get('note') or '' }}</textarea>
+            </div>
+            {% if part_id is not none %}
+            <div class="form-group full">
+                <label for="archived">
+                    <input type="checkbox" id="archived" name="archived" value="1"{% if values.get('archived') %} checked{% endif %}>
+                    Ersatzteil archivieren
+                </label>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Ersatzteil speichern</button>
+            <a class="btn-secondary" href="{{ back }}">Abbrechen</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

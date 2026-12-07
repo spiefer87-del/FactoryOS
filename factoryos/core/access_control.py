@@ -22,6 +22,7 @@ EXPLICIT = {
     'core.dashboard_customize':'LOGIN',
     "admin_users.list_users": "users.view", "admin_users.create_user": "users.create",
     "admin_users.edit_user": "users.edit", "admin_users.delete_user": "users.delete",
+    "tools.spare_part": "tools.edit",
     "tools.image_primary": "tools.edit", "tools.upload_documents": "tools.documents", "tools.delete_document": "tools.documents",
     "production.manual_start": "production.start", "production.start_booking": "production.start",
     "production.resume_from_pause_or_downtime": "production.start", "production.end_booking_route": "production.stop",

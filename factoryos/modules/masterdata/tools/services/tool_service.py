@@ -1,5 +1,8 @@
+from sqlalchemy import inspect
+from sqlalchemy.exc import IntegrityError
+
 from factoryos.extensions import db
-from factoryos.modules.masterdata.tools.models import Tool
+from factoryos.modules.masterdata.tools.models import Tool, ToolSparePart
 from factoryos.modules.tool_errors.models import ToolError
 
 from factoryos.modules.masterdata.tools.services.tool_storage_service import (
@@ -110,7 +113,6 @@ def create_tool(
 # =====================================================
 
 def _guard_tool_history(tool):
-    from sqlalchemy import inspect
     from factoryos.modules.production.models import MachineToolState,SetupOperation
     from factoryos.modules.production.services.machine_control_service import acquire_control_lock
     inspector=inspect(db.engine)
@@ -214,14 +216,17 @@ def update_tool(
 def delete_tool(tool):
     _guard_tool_history(tool)
 
+    if inspect(db.session.connection()).has_table(ToolSparePart.__tablename__) and (
+        ToolSparePart.query.filter_by(tool_id=tool.id).first()
+    ):
+        raise ValueError("Für dieses Werkzeug sind Ersatzteile hinterlegt. Bitte den Werkzeugstatus ändern.")
+
     tool_name = tool.tool_no
 
     errors = ToolError.query.filter_by(tool_id=tool.id).all()
 
     for error in errors:
         db.session.delete(error)
-
-    delete_tool_folder(tool.tool_no)
 
     # 🔥 ChangeLog
     log_change(
@@ -233,4 +238,11 @@ def delete_tool(tool):
     )
 
     db.session.delete(tool)
+    try:
+        db.session.flush()
+    except IntegrityError as exc:
+        if "Werkzeug hat Ersatzteile" not in str(exc.orig):
+            raise
+        raise ValueError("Für dieses Werkzeug sind Ersatzteile hinterlegt. Bitte den Werkzeugstatus ändern.") from exc
+    delete_tool_folder(tool_name)
     db.session.commit()
