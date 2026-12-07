@@ -2,13 +2,22 @@
 <div class="changelog-card">
 <h3>Aktivitäten</h3>
 <form method="get" class="changelog-filter">
-{% for key,value in request.args.items() %}{% if key!='limit' and not (activity_types is defined and key=='type') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
-{% if activity_types is defined %}<label for="activity-type">Bereich:</label><select name="type" id="activity-type" onchange="this.form.submit()"><option value="">Alle Bereiche</option>{% for key,label in activity_types.items() %}<option value="{{ key }}" {% if request.args.get('type')==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+{% for key,value in request.args.items() %}{% if key!='limit' and not (activity_entries is defined and key in ['type','actor','q']) %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+{% if activity_entries is defined %}<label for="activity-type">Bereich:</label><select name="type" id="activity-type"><option value="">Alle Bereiche</option>{% for key,label in activity_types.items() %}<option value="{{ key }}" {% if request.args.get('type')==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+{% if activity_entries is defined %}
+<label for="activity-actor">Benutzer</label><select name="actor" id="activity-actor"><option value="">Alle Benutzer</option>
+{% for user in activity_authors %}<option value="{{ user.id }}" {% if activity_actor==user.id %}selected{% endif %}>{{ user.username }}</option>{% endfor %}
+{% if activity_has_unassigned or activity_actor=='system' %}<option value="system" {% if activity_actor=='system' %}selected{% endif %}>Ohne Benutzerzuordnung</option>{% endif %}</select>
+<label for="activity-search">Freitextsuche</label><input id="activity-search" name="q" type="search" maxlength="200" value="{{ activity_search }}" placeholder="Auftrag, Werkzeug, Begründung …">
+{% endif %}
 {% set selected_limit=activity_limit if activity_limit is defined else request.args.get('limit','5') %}
-<label for="activity-limit">Anzeigen:</label><select name="limit" id="activity-limit" onchange="this.form.submit()">{% for value in ['5','15','25','50','all'] %}<option value="{{ value }}" {% if selected_limit==value %}selected{% endif %}>{{ 'Alle' if value=='all' else value }}</option>{% endfor %}</select>
-<noscript><button type="submit">Anzeigen</button></noscript>
+<label for="activity-limit">Anzeigen:</label><select name="limit" id="activity-limit" {% if activity_entries is not defined %}onchange="this.form.submit()"{% endif %}>{% for value in ['5','15','25','50','all'] %}<option value="{{ value }}" {% if selected_limit==value %}selected{% endif %}>{{ 'Alle' if value=='all' else value }}</option>{% endfor %}</select>
+{% if activity_entries is defined %}
+<button type="submit" class="btn-primary">Filtern</button>
+{% if activity_actor or activity_search or request.args.get('type') or activity_limit!='50' %}<a class="btn-secondary" href="{{ url_for('activity.list') }}">Zurücksetzen</a>{% endif %}
+{% else %}<noscript><button type="submit">Anzeigen</button></noscript>{% endif %}
 </form>
-{% set visible_logs=present_change_logs(logs) %}{% if selected_limit in ['5','15','25','50'] %}{% set visible_logs=visible_logs[:selected_limit|int] %}{% endif %}
+{% set visible_logs=activity_entries if activity_entries is defined else present_change_logs(logs) %}{% if selected_limit in ['5','15','25','50'] %}{% set visible_logs=visible_logs[:selected_limit|int] %}{% endif %}
 {% if visible_logs %}<div class="changelog-list">
 {% for log in visible_logs %}
 {% if log.is_project_activity %}{{ project_activity(log,show_project=true) }}{% else %}
@@ -18,5 +27,5 @@
 <dl class="activity-fields">{% for line in log.lines %}<div><dt>{{ line.label }}</dt><dd>{% if line.changed %}<span class="activity-old">{{ line.old }}</span> <span aria-label="geändert zu">→</span> {% endif %}<span>{{ line.value }}</span></dd></div>{% endfor %}</dl>
 <div class="changelog-meta">{{ log.when }} · {{ log.actor_label or (log.user.username if log.user else 'System') }}</div>
 </div>
-{% endif %}{% endfor %}</div>{% else %}<div class="empty-state">Keine Änderungen vorhanden</div>{% endif %}
+{% endif %}{% endfor %}</div>{% else %}<div class="empty-state">{{ 'Keine passenden Aktivitäten gefunden' if activity_entries is defined and (activity_actor or activity_search or request.args.get('type')) else 'Keine Änderungen vorhanden' }}</div>{% endif %}
 </div>

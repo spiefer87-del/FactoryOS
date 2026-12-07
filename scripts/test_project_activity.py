@@ -98,6 +98,14 @@ with app.app_context():
     assert 'MACHINE-CENTRAL' not in projects_only and settings_id in Entries(projects_only).entries
     machines_only = c.get('/activity/?type=machine&limit=all').get_data(as_text=True)
     assert 'MACHINE-CENTRAL' in machines_only and not Entries(machines_only).entries
+    query = {'type':'project', 'actor':admin.id, 'q':'Sonstiges Projektleitung'}
+    filtered = c.get('/activity/',query_string=query).get_data(as_text=True)
+    assert settings_id in Entries(filtered).entries
+    assert settings_id not in Entries(c.get('/activity/',
+        query_string={**query,'actor':worker.id}).get_data(as_text=True)).entries
+    hidden = fixture['client'](worker).get('/activity/',
+        query_string={'type':'project','actor':admin.id,'q':'PRIVATE-DESCRIPTION'}).get_data(as_text=True)
+    assert secret_id not in Entries(hidden).entries
     for limit in ('5', '15', '25', '50'):
         page = c.get('/activity/?limit='+limit).get_data(as_text=True)
         assert len(Entries(page).entries)+page.count('class="changelog-item"') == min(int(limit), counts[0]+counts[1])

@@ -1,7 +1,7 @@
 """Legacy payloads, supplemental journals and formerly missing activity writers."""
 import runpy
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from io import BytesIO
 from uuid import uuid4
@@ -146,4 +146,36 @@ with app.app_context():
     reader_html=fixture['client'](reader).get('/activity/?limit=all').get_data(as_text=True)
     assert 'ACTIVITY-QM-NOTE' not in reader_html and 'ACTIVITY-WAREHOUSE-NOTE' not in reader_html
     assert 'ACTIVITY-CERT' not in reader_html and 'HISTORICAL-CERT' not in reader_html
+
+    # Search all eligible entries before applying the display limit.
+    older = ChangeLog(entity_type='order',entity_id=123,entity_name='ÄLTERER AUFTRAG',
+        action='update',user_id=admin.id,created_at=now-timedelta(days=30),
+        changes={'description':{'old':'Frühere Stückzahl','new':'Neue Menge'},
+                 'password_hash':'ACTIVITY-HIDDEN-VALUE'})
+    other_author = User(username='qm-author-only',password_hash='unused',active=False,role=role)
+    db.session.add_all([older,other_author]);db.session.flush()
+    quality.user_id=other_author.id
+    for index in range(6):
+        db.session.add(ChangeLog(entity_type='order',entity_id=200+index,entity_name='NEUER AUFTRAG',
+            action='update',user_id=admin.id,created_at=now+timedelta(seconds=index),changes={'description':'Aktuell'}))
+    db.session.commit()
+
+    def filtered(browser=client, **query):
+        response=browser.get('/activity/',query_string=query)
+        assert response.status_code==200
+        return response.get_data(as_text=True)
+
+    assert 'ÄLTERER AUFTRAG' not in filtered(type='order',actor=admin.id,limit=5)
+    page=filtered(type='order',actor=admin.id,limit=5,q='älterer STÜCKZAHL')
+    assert 'ÄLTERER AUFTRAG' in page and 'NEUER AUFTRAG' not in page
+    assert 'ÄLTERER AUFTRAG' not in filtered(type='order',actor=other_author.id,q='Stückzahl')
+    assert 'Keine passenden Aktivitäten gefunden' in filtered(q='ACTIVITY-HIDDEN-VALUE')
+    assert 'ACTIVITY-QM-NOTE' in filtered(type='qm_plan',actor=other_author.id,q='activity-qm-note')
+    assert 'ACTIVITY-QM-NOTE' not in filtered(type='qm_plan',actor=admin.id)
+    assert 'ACTIVITY-WAREHOUSE-NOTE' in filtered(type='inventory',actor=admin.id,q='ACTIVITY-LOT')
+    assert 'HISTORICAL-CERT' in filtered(type='gauge',actor='system',limit='all')
+    assert 'HISTORICAL-CERT' not in filtered(type='gauge',actor=admin.id,limit='all')
+    restricted=fixture['client'](reader)
+    assert 'qm-author-only' not in filtered(restricted)
+    assert 'ACTIVITY-QM-NOTE' not in filtered(restricted,type='qm_plan',actor=other_author.id,q='Prüfplan')
     print('PASS: screenshot regressions, scalars/nesting/zero/false/empty values, dates, escaped text and hidden secrets, category-specific headings, historical QM/warehouse journals once, source permissions, gauge/role/user/import auditing, transaction rollback')

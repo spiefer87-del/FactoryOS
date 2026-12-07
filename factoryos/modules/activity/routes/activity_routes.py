@@ -9,11 +9,21 @@ from factoryos.modules.projects.services.workspace_service import berlin
 @bp.route("/")
 @login_required
 def list():
-
-    entity_type = request.args.get("type")
-    logs, activity_types, activity_limit = activity_feed(entity_type, request.args.get('limit', '50'))
-
+    actor_value = request.args.get('actor', '')
+    actor = None
+    if actor_value == 'system':
+        actor = actor_value
+    elif actor_value.isascii() and actor_value.isdecimal() and len(actor_value) <= 19:
+        number = int(actor_value)
+        if 0 < number < 2**63:
+            actor = number
+    search = request.args.get('q', '').strip()[:200]
+    entries, activity_types, activity_limit, authors, has_unassigned = activity_feed(
+        request.args.get('type'), request.args.get('limit', '50'), actor, search
+    )
     return render_template(
         "activity/list.html",
-        logs=logs, activity_types=activity_types, activity_limit=activity_limit, activity_time=berlin
+        activity_entries=entries, activity_types=activity_types, activity_limit=activity_limit,
+        activity_authors=authors, activity_actor=actor, activity_has_unassigned=has_unassigned,
+        activity_search=search, activity_time=berlin
     )

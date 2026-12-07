@@ -9,3 +9,13 @@
 .activity-fields dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;color:#1e293b}
 .activity-old{color:#64748b}
 @media(max-width:650px){.activity-fields>div{grid-template-columns:minmax(0,1fr);gap:4px}.changelog-card{padding:12px}.changelog-filter select{flex:1 1 130px}}
+
+.changelog-filter #activity-search {
+    flex: 1 1 230px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+}
