@@ -68,7 +68,7 @@
         <table class="fos-table" id="spare-parts-table">
             <thead>
                 <tr>
-                    {% for label in ('Werkzeug', 'Ersatzteil', 'Kategorie', 'Ersatzteilnummer', 'Lieferant',
+                    {% for label in ('Werkzeugnr.', 'Werkzeugbezeichnung', 'Ersatzteil', 'Kategorie', 'Ersatzteilnummer', 'Lieferant',
                                     'Bestellnummer', 'Einbauposition', 'Stück je Wechsel', 'Nächster Wechsel', 'Status') %}
                     <th scope="col">{{ label }}</th>
                     {% endfor %}
@@ -79,8 +79,8 @@
                 <tr>
                     <td>
                         <a class="table-main-link" href="{{ url_for('tools.detail', tool_id=tool.id, _anchor='ersatzteile') }}">{{ tool.tool_no }}</a>
-                        {% if tool.name %}<div>{{ tool.name }}</div>{% endif %}
                     </td>
+                    <td>{{ tool.name or '-' }}</td>
                     <td>
                         {% if can_edit %}
                         <a class="table-main-link"
