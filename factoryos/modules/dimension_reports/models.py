@@ -11,6 +11,8 @@ class DimensionReport(db.Model):
     reason = db.Column(db.String(30), nullable=False, index=True)
     reference = db.Column(db.String(160), nullable=False)
     article_no = db.Column(db.String(100), nullable=False)
+    sample_count = db.Column(db.Integer, db.CheckConstraint("sample_count BETWEEN 1 AND 30"),
+                             nullable=False, default=1, server_default="1")
     article_name = db.Column(db.String(200))
     tool_no = db.Column(db.String(100), nullable=False)
     measured_on = db.Column(db.Date, nullable=False)

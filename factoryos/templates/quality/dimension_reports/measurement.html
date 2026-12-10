@@ -15,14 +15,23 @@
             </div>
             {% endfor %}
             <div class="qm-field">
-                <label for="{{ group }}-readings">Istwerte (ein Messwert pro Zeile)</label>
-                <textarea id="{{ group }}-readings" name="readings" rows="3" maxlength="1200">{{ form_values.get('readings', '') if form_values else (point.readings | join('\n') if point else '') }}</textarea>
-            </div>
-            <div class="qm-field">
                 <label for="{{ group }}-note">Bemerkung</label>
                 <textarea id="{{ group }}-note" name="note" rows="3" maxlength="500">{{ form_values.get('note', '') if form_values else (point.note if point else '') }}</textarea>
             </div>
         </div>
+        <fieldset>
+            <legend>Istwerte der Stichprobe</legend>
+            {% set readings = form_values.getlist('sample_reading') if form_values else (point.readings if point else []) %}
+            <div class="qm-field-grid qm-sample-grid">
+                {% for slot in range(report.sample_count) %}
+                <div class="qm-field">
+                    <label for="{{ group }}-part-{{ loop.index }}">Istwert Teil {{ loop.index }}</label>
+                    <input id="{{ group }}-part-{{ loop.index }}" name="sample_reading" inputmode="decimal"
+                           maxlength="24" value="{{ readings[slot] if slot < readings|length else '' }}">
+                </div>
+                {% endfor %}
+            </div>
+        </fieldset>
         <button type="submit" class="btn-primary">Prüfmaß speichern</button>
         {% if point %}
         <button type="submit" class="btn-danger" formnovalidate

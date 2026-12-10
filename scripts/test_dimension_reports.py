@@ -7,6 +7,7 @@ import runpy
 from unittest.mock import patch
 
 from PIL import Image
+from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import inspect
 
@@ -85,16 +86,24 @@ with app.app_context():
     tool_id = str(tool.id)
     with db.engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN article_name")
+        connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN sample_count")
         connection.exec_driver_sql("""
             INSERT INTO qm_dimension_reports (title, reason, reference, article_no, tool_no,
                 measured_on, created_at, created_by_id, revision)
             VALUES ('Altbericht', 'other', '', '', '', '2026-12-10', CURRENT_TIMESTAMP, ?, 1)
         """, (user_id,))
+        connection.exec_driver_sql("""
+            INSERT INTO qm_dimension_report_results (report_id, sort_order, rotation, name,
+                target_value, tolerance_minus, tolerance_plus, unit, readings, note)
+            VALUES (1, 1, 0, 'Altes Merkmal', '10', '1', '1', 'mm', ?, '')
+        """, (json.dumps(["10", "9", "10", "11", "10", "9"]),))
     run_upgrade(check_only=True)
     assert "article_name" not in {col["name"] for col in inspect(db.engine).get_columns("qm_dimension_reports")}
     run_upgrade()
     run_upgrade()
-    assert db.session.get(DimensionReport, 1).article_name is None
+    legacy = db.session.get(DimensionReport, 1)
+    assert legacy.article_name is None and legacy.sample_count == 6
+    assert legacy.points[0].readings == ["10", "9", "10", "11", "10", "9"]
     admin = client_for(user)
     reader_role = Role(name="dimension-reader", active=True)
     view = Permission.query.filter_by(name="quality.view").first() or Permission(name="quality.view")
@@ -122,7 +131,8 @@ with app.app_context():
         assert response.status_code == 303, response.text
         return response.location
 
-    url = create(article_no="IGNORIEREN", article_name="IGNORIEREN", tool_no="IGNORIEREN")
+    assert admin.post(BASE + "/new", data=dict(META, sample_count="31", access_csrf=CSRF)).status_code == 400
+    url = create(article_no="IGNORIEREN", article_name="IGNORIEREN", tool_no="IGNORIEREN", sample_count="7")
     # Other orders use the same marker operations without sharing data.
     second_response = admin.post(BASE + "/new", data={**META, "title": "Reklamation 2",
                                                       "reason": "complaint", "tool_id": tool_id, "access_csrf": CSRF})
@@ -180,7 +190,8 @@ with app.app_context():
     marker("add_point", {"section_id": report_id, "pos_x": "nan", "pos_y": 100}, expected=400)
     assert stored_revision() == start
     first = marker("add_point", {"section_id": report_id, "pos_x": 80, "pos_y": 100}).get_json()
-    assert "Ein Messwert" in first["measurement_editor"] or "ein Messwert pro Zeile" in first["measurement_editor"]
+    assert first["measurement_editor"].count('name="sample_reading"') == 7
+    assert "Istwert Teil 7" in first["measurement_editor"]
     assert "Prüfmaß 1 bearbeiten" in first["measurement_editor"]
     assert f'name="revision_token" value="{stored_revision()}"' in first["measurement_editor"]
     marker("add_point", {"section_id": report_id, "pos_x": 89, "pos_y": 100}, expected=409, token=start)
@@ -193,16 +204,41 @@ with app.app_context():
     assert reader.post(f"{url}/markers/delete_characteristic_marker", json={"id": second["id"]},
                        headers={"X-Access-CSRF": CSRF, "X-QM-Revision": stored_revision()}).status_code == 403
     marker("delete_characteristic_marker", {"id": second["id"]}, report_url=other, expected=404)
-    assert form(f"{url}/measurement/{second['id']}", {**POINT, "readings": "abc"}).status_code == 400
-    assert form(f"{url}/measurement/{second['id']}", {**POINT, "readings": "9,9\n10,2", "note": "Grenzwerte"}).status_code == 303
+    measure_url = f"{url}/measurement/{second['id']}"
+    response = form(measure_url, {**POINT, "sample_reading": ["9,9", "", "abc", "", "", "", "10,2"]})
+    assert response.status_code == 400 and "Istwert Teil 3" in response.text and 'value="abc"' in response.text
+    assert form(measure_url, {**POINT, "sample_reading": ["10"]}).status_code == 400
+    incomplete = ["9,9", "", "10", "", "", "", "10,17"]
+    assert form(measure_url, {**POINT, "sample_reading": incomplete}).status_code == 303
+    reader_html = reader.get(url).text
+    assert '>Unvollständig</td>' in reader_html and "Teil 7: 10,17" in reader_html and "Teil 2: " not in reader_html
+    assert form(url + "/metadata", dict(META, sample_count="6")).status_code == 400
+    assert db.session.get(DimensionReport, report_id).sample_count == 7
+    complete = ["9,9", "10", "10,01", "10,03", "10,1", "10,19", "10,2"]
+    assert form(measure_url, {**POINT, "sample_reading": complete, "note": "Grenzwerte"}).status_code == 303
     assert ">i. O.</td>" in reader.get(url).text
-    assert form(url + "/measurement", {**POINT, "name": "Länge", "readings": "10,21"}).status_code == 303
+    assert form(url + "/measurement", {**POINT, "name": "Länge", "sample_reading": ["10,21", "", "", "", "", "", ""]}).status_code == 303
     assert "n. i. O." in reader.get(url).text
-    assert admin.get(url + "/pdf").data.startswith(b"%PDF-")
+    pdf_response = admin.get(url + "/pdf")
+    assert f"Massbericht-ART-QS-1-Deckel-QS-{report_id}.pdf" in pdf_response.headers["Content-Disposition"]
+    pages = PdfReader(BytesIO(pdf_response.data)).pages
+    assert len(pages) == 2 and "Messprotokoll" in pages[0].extract_text() and not pages[0].images
+    assert "Teil 7" in pages[0].extract_text() and "10,2" in pages[0].extract_text()
+    assert "Zeichnung mit Messstempeln" in pages[1].extract_text() and len(pages[1].images) == 1
+    assert "Messprotokoll" not in pages[1].extract_text()
+
+    plain_report = create(article_id=str(other_article.id), sample_count="8")
+    assert form(plain_report + "/measurement", {**POINT, "sample_reading": ["10"] * 8}, report_url=plain_report).status_code == 303
+    plain_pdf = admin.get(plain_report + "/pdf")
+    assert "Geh%C3%A4use" in plain_pdf.headers["Content-Disposition"]
+    plain_pages = PdfReader(BytesIO(plain_pdf.data)).pages
+    assert "Teil 8" in "".join(page.extract_text() for page in plain_pages)
+    assert not any(page.images for page in plain_pages)
 
     fixture_dir = os.environ.get("FACTORYOS_DIMENSION_FIXTURE")
     if fixture_dir:
         folder = Path(fixture_dir)
+        folder.joinpath("measurement-seven-parts.pdf").write_bytes(pdf_response.data)
         folder.joinpath("new-report.html").write_text(create_html, encoding="utf-8")
         folder.joinpath("report.html").write_text(admin.get(url).text, encoding="utf-8")
         folder.joinpath("drawing.jpg").write_bytes(image_response.data)

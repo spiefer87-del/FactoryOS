@@ -15,7 +15,7 @@ from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
 
 from .models import DimensionReport, DimensionResult
-from .service import DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, drawing_bytes, measurement_data, read_readings, result_status
+from .service import DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, drawing_bytes, measurement_data, read_readings, read_sample_count, result_status
 
 bp = Blueprint("dimension_reports", __name__, url_prefix="/quality/dimension-reports")
 METADATA = (
@@ -33,7 +33,7 @@ def detail_url(report_id, anchor=None):
     return url_for("dimension_reports.detail", report_id=report_id, _anchor=anchor)
 
 
-def metadata(data):
+def metadata(data, sample_count=1):
     values = {}
     for key, label, maximum in METADATA:
         value = data.get(key, "").strip()
@@ -51,7 +51,8 @@ def metadata(data):
     tool_id = data.get("tool_id", "").strip()
     tool = selected_record(Tool, tool_id, "Werkzeug") if tool_id else None
     return dict(values, reason=reason, measured_on=measured_on, article_no=article.article_no,
-                article_name=article.article_name, tool_no=tool.tool_no if tool else "")
+                article_name=article.article_name, tool_no=tool.tool_no if tool else "",
+                sample_count=read_sample_count(data.get("sample_count", str(sample_count))))
 
 
 def selected_record(model, raw_id, label):
@@ -90,7 +91,8 @@ def fields_view(report, **extra):
         article_id = next((str(article.id) for article in choices["articles"] if article.article_no == report.article_no), "")
         tool_id = next((str(tool.id) for tool in choices["tools"] if tool.tool_no == report.tool_no), "")
         extra["metadata_values"] = dict(title=report.title, reference=report.reference, article_id=article_id,
-                                        tool_id=tool_id, reason=report.reason, measured_on=report.measured_on.isoformat())
+                                        tool_id=tool_id, reason=report.reason, measured_on=report.measured_on.isoformat(),
+                                        sample_count=report.sample_count)
     return render_template("quality/dimension_reports/detail.html", report=report, reasons=REASONS,
                            measurement_fields=MEASUREMENT_FIELDS, result_status=result_status, metadata_fields=METADATA,
                            revision_token=report.revision, **choices, **extra)
@@ -147,7 +149,11 @@ def detail(report_id):
 def update_metadata(report_id):
     report = claim_report(report_id, request.form)
     try:
-        values = metadata(request.form)
+        values = metadata(request.form, report.sample_count)
+        if values["sample_count"] < report.sample_count and any(
+            any(point.readings[values["sample_count"]:]) for point in report.points
+        ):
+            raise ValueError("Stichprobe kann nicht verkleinert werden. Für die wegfallenden Teile sind bereits Istwerte erfasst.")
     except ValueError as error:
         db.session.rollback()
         return fields_view(report, metadata_values=request.form,
@@ -190,7 +196,7 @@ def save_measurement(report_id, point_id):
     point = get_point(report_id, point_id) if point_id is not None else None
     try:
         values = measurement_data(request.form)
-        values["readings"] = read_readings(request.form.get("readings", ""))
+        values["readings"] = read_readings(request.form.getlist("sample_reading"), report.sample_count)
         note = request.form.get("note", "").strip()
         if len(note) > 500:
             raise ValueError("Bemerkung: Höchstens 500 Zeichen eingeben.")
@@ -292,10 +298,13 @@ def marker(report_id, operation):
 @bp.get("/<int:report_id>/pdf")
 @login_required
 def pdf(report_id):
-    from .pdf import report_pdf
+    from .pdf import report_filename, report_pdf
 
     report = db.get_or_404(DimensionReport, report_id)
-    return send_file(report_pdf(report), mimetype="application/pdf", download_name=f"Massbericht-{report.id}.pdf",
+    article_name = report.article_name
+    if not article_name and report.article_no:
+        article_name = db.session.scalar(select(Article.article_name).where(Article.article_no == report.article_no))
+    return send_file(report_pdf(report), mimetype="application/pdf", download_name=report_filename(report, article_name),
                      as_attachment=True, max_age=0)
 
 

@@ -23,6 +23,7 @@ MEASUREMENT_FIELDS = (
 )
 DRAWING_SIZE = (1600, 1200)
 MAX_DRAWING_BYTES = 16 * 1024 * 1024
+MAX_SAMPLES = 30
 
 
 def decimal_value(value, label, nonnegative=False):
@@ -46,24 +47,35 @@ def measurement_data(data):
     return result
 
 
-def read_readings(value):
-    readings = [line.strip() for line in value.splitlines() if line.strip()]
-    if len(readings) > 30:
-        raise ValueError("Je Merkmal sind höchstens 30 Messwerte möglich.")
+def read_sample_count(value):
+    if re.fullmatch(r"[0-9]{1,2}", value) and 1 <= int(value) <= MAX_SAMPLES:
+        return int(value)
+    raise ValueError(f"Stichprobengröße: Bitte eine ganze Zahl von 1 bis {MAX_SAMPLES} eingeben.")
+
+
+def read_readings(values, sample_count):
+    readings = [value.strip() for value in values]
+    if len(readings) != sample_count:
+        raise ValueError("Die Zahl der Eingabefelder passt nicht zur Stichprobe. Bitte den Bericht neu laden.")
     for number, reading in enumerate(readings, 1):
-        decimal_value(reading, f"Messwert {number}")
+        if reading:
+            decimal_value(reading, f"Istwert Teil {number}")
+    # Keep empty positions between readings so values stay assigned to their parts.
+    while readings and not readings[-1]:
+        readings.pop()
     return readings
 
 
-def result_status(point):
-    if not point.readings:
+def result_status(point, sample_count):
+    readings = [value for value in point.readings if value]
+    if not readings:
         return "Offen"
     target = Decimal(point.target_value.replace(",", "."))
     lower = target - Decimal(point.tolerance_minus.replace(",", "."))
     upper = target + Decimal(point.tolerance_plus.replace(",", "."))
-    if all(lower <= Decimal(value.replace(",", ".")) <= upper for value in point.readings):
-        return "i. O."
-    return "n. i. O."
+    if any(not lower <= Decimal(value.replace(",", ".")) <= upper for value in readings):
+        return "n. i. O."
+    return "i. O." if len(readings) == sample_count else "Unvollständig"
 
 
 def pdf_renderer_path():

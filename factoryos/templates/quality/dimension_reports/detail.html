@@ -16,6 +16,7 @@
         <div><dt>Referenz</dt><dd>{{ report.reference or '–' }}</dd></div>
         <div><dt>Artikelnummer</dt><dd>{{ report.article_no or '–' }}{% if report.article_name %} · {{ report.article_name }}{% endif %}</dd></div>
         <div><dt>Werkzeugnummer</dt><dd>{{ report.tool_no or '–' }}</dd></div>
+        <div><dt>Stichprobengröße</dt><dd>{{ report.sample_count }} {{ 'Teil' if report.sample_count == 1 else 'Teile' }}</dd></div>
     </dl>
     {% if editable %}
     <details {% if metadata_error %}open{% endif %}><summary>Berichtsdaten bearbeiten</summary>
@@ -67,7 +68,8 @@
                     <tbody>{% for point in report.points %}<tr class="characteristic-row" data-id="{{ point.id }}">
                         <td class="char-number">{{ point.sort_order }}</td><td>{{ point.name }}</td>
                         <td>{{ point.target_value }}</td><td>{{ point.tolerance_minus }}</td><td>{{ point.tolerance_plus }}</td><td>{{ point.unit }}</td>
-                        <td>{{ point.readings | join(' / ') if point.readings else '–' }}</td><td>{{ result_status(point) }}</td>
+                        <td>{% for reading in point.readings %}{% if reading %}<div>Teil {{ loop.index }}: {{ reading }}</div>{% endif %}{% else %}–{% endfor %}</td>
+                        <td>{{ result_status(point, report.sample_count) }}</td>
                     </tr>{% endfor %}</tbody>
                 </table>
             </div>

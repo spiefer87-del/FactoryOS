@@ -42,4 +42,10 @@
         <label for="report-measured-on">Messdatum</label>
         <input type="date" id="report-measured-on" name="measured_on" value="{{ values.get('measured_on', '') }}" required>
     </div>
+    <div class="qm-field">
+        <label for="report-sample-count">Stichprobengröße (Teile)</label>
+        <input id="report-sample-count" name="sample_count" type="number" min="1" max="30" step="1"
+               value="{{ values.get('sample_count', 1) }}" required aria-describedby="report-sample-count-hint">
+        <small id="report-sample-count-hint">Für jedes Teil erscheint je Prüfmaß ein eigenes Istwert-Feld.</small>
+    </div>
 </div>

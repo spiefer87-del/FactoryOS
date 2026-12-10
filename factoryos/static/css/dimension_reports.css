@@ -1,0 +1,4 @@
+.qm-plan .qm-sample-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+    gap: 12px;
+}
