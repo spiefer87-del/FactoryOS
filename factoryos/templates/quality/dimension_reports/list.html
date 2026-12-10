@@ -20,11 +20,11 @@
     {% if reports %}
     <div class="fos-table-container">
         <table class="fos-table" id="dimension-report-table">
-            <thead><tr><th>Bericht</th><th>Messdatum</th><th>Anlass</th><th>Referenz</th><th>Artikelnummer</th><th>Werkzeugnummer</th></tr></thead>
+            <thead><tr><th>Bericht</th><th>Messdatum</th><th>Anlass</th><th>Referenz</th><th>Artikel</th><th>Werkzeugnummer</th></tr></thead>
             <tbody>{% for report in reports %}<tr>
                 <td><a class="table-main-link" href="{{ url_for('dimension_reports.detail', report_id=report.id) }}">#{{ report.id }} · {{ report.title }}</a></td>
                 <td>{{ report.measured_on.strftime('%d.%m.%Y') }}</td><td>{{ reasons[report.reason] }}</td>
-                <td>{{ report.reference or '–' }}</td><td>{{ report.article_no or '–' }}</td><td>{{ report.tool_no or '–' }}</td>
+                <td>{{ report.reference or '–' }}</td><td>{{ report.article_no or '–' }}{% if report.article_name %} · {{ report.article_name }}{% endif %}</td><td>{{ report.tool_no or '–' }}</td>
             </tr>{% endfor %}</tbody>
         </table>
     </div>

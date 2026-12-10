@@ -6,9 +6,13 @@ from zoneinfo import ZoneInfo
 from flask import abort, Blueprint, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
 
 from factoryos.core.access_control import valid_csrf
+from factoryos.core.auth import has_permission
 from factoryos.extensions import db
+from factoryos.modules.masterdata.articles.models import Article
+from factoryos.modules.masterdata.tools.models import Tool
 
 from .models import DimensionReport, DimensionResult
 from .service import DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, drawing_bytes, measurement_data, read_readings, result_status
@@ -16,7 +20,6 @@ from .service import DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, drawing_bytes, m
 bp = Blueprint("dimension_reports", __name__, url_prefix="/quality/dimension-reports")
 METADATA = (
     ("title", "Bezeichnung", 200), ("reference", "Referenz", 160),
-    ("article_no", "Artikelnummer", 100), ("tool_no", "Werkzeugnummer", 100),
 )
 
 
@@ -44,7 +47,27 @@ def metadata(data):
         measured_on = date.fromisoformat(data.get("measured_on", ""))
     except ValueError as error:
         raise ValueError("Bitte ein gültiges Messdatum eingeben.") from error
-    return dict(values, reason=reason, measured_on=measured_on)
+    article = selected_record(Article, data.get("article_id", ""), "Artikel")
+    tool_id = data.get("tool_id", "").strip()
+    tool = selected_record(Tool, tool_id, "Werkzeug") if tool_id else None
+    return dict(values, reason=reason, measured_on=measured_on, article_no=article.article_no,
+                article_name=article.article_name, tool_no=tool.tool_no if tool else "")
+
+
+def selected_record(model, raw_id, label):
+    if raw_id.isascii() and raw_id.isdecimal() and len(raw_id) <= 18:
+        record = db.session.get(model, int(raw_id))
+        if record is not None:
+            return record
+    raise ValueError(f"{label}: Bitte einen vorhandenen Eintrag aus den Stammdaten auswählen.")
+
+
+def catalogue():
+    articles = db.session.scalars(
+        select(Article).options(selectinload(Article.tools)).order_by(Article.article_no, Article.id)
+    ).all()
+    tools = db.session.scalars(select(Tool).order_by(Tool.tool_no, Tool.id)).all()
+    return dict(articles=articles, tools=tools)
 
 
 def claim_report(report_id, data):
@@ -62,9 +85,15 @@ def claim_report(report_id, data):
 
 
 def fields_view(report, **extra):
+    choices = catalogue() if has_permission(current_user, "quality.inspect") else {}
+    if choices and "metadata_values" not in extra:
+        article_id = next((str(article.id) for article in choices["articles"] if article.article_no == report.article_no), "")
+        tool_id = next((str(tool.id) for tool in choices["tools"] if tool.tool_no == report.tool_no), "")
+        extra["metadata_values"] = dict(title=report.title, reference=report.reference, article_id=article_id,
+                                        tool_id=tool_id, reason=report.reason, measured_on=report.measured_on.isoformat())
     return render_template("quality/dimension_reports/detail.html", report=report, reasons=REASONS,
-                           measurement_fields=MEASUREMENT_FIELDS, result_status=result_status,
-                           revision_token=report.revision, **extra)
+                           measurement_fields=MEASUREMENT_FIELDS, result_status=result_status, metadata_fields=METADATA,
+                           revision_token=report.revision, **choices, **extra)
 
 
 def get_point(report_id, point_id):
@@ -104,13 +133,13 @@ def create():
             db.session.commit()
             return redirect(detail_url(report.id), code=303)
     return render_template("quality/dimension_reports/new.html", values=values, reasons=REASONS,
-                           metadata_fields=METADATA, error=error), 400 if error else 200
+                           metadata_fields=METADATA, error=error, **catalogue()), 400 if error else 200
 
 
 @bp.get("/<int:report_id>")
 @login_required
 def detail(report_id):
-    return fields_view(db.get_or_404(DimensionReport, report_id), metadata_fields=METADATA)
+    return fields_view(db.get_or_404(DimensionReport, report_id))
 
 
 @bp.post("/<int:report_id>/metadata")
@@ -121,7 +150,7 @@ def update_metadata(report_id):
         values = metadata(request.form)
     except ValueError as error:
         db.session.rollback()
-        return fields_view(report, metadata_fields=METADATA, metadata_values=request.form,
+        return fields_view(report, metadata_values=request.form,
                            metadata_error=str(error)), 400
     for key, value in values.items():
         setattr(report, key, value)
@@ -168,7 +197,7 @@ def save_measurement(report_id, point_id):
         values["note"] = note
     except ValueError as error:
         db.session.rollback()
-        return fields_view(report, metadata_fields=METADATA, measurement_error=str(error),
+        return fields_view(report, measurement_error=str(error),
                            submitted=request.form, open_id=point_id), 400
     if point is None:
         point = next_point(report, values)

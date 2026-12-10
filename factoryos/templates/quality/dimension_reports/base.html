@@ -6,5 +6,6 @@
 {% block content %}
 <div class="qm-builder qm-plan" {% block report_attrs %}{% endblock %}>
     {% block report_content %}{% endblock %}
+    <script defer src="{{ url_for('static', filename='js/dimension_report_article.js', v='20261210') }}"></script>
 </div>
 {% endblock %}

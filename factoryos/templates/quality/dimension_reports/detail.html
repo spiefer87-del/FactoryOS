@@ -14,7 +14,7 @@
         <div><dt>Anlass</dt><dd>{{ reasons[report.reason] }}</dd></div>
         <div><dt>Messdatum</dt><dd>{{ report.measured_on.strftime('%d.%m.%Y') }}</dd></div>
         <div><dt>Referenz</dt><dd>{{ report.reference or '–' }}</dd></div>
-        <div><dt>Artikelnummer</dt><dd>{{ report.article_no or '–' }}</dd></div>
+        <div><dt>Artikelnummer</dt><dd>{{ report.article_no or '–' }}{% if report.article_name %} · {{ report.article_name }}{% endif %}</dd></div>
         <div><dt>Werkzeugnummer</dt><dd>{{ report.tool_no or '–' }}</dd></div>
     </dl>
     {% if editable %}
@@ -22,7 +22,7 @@
         {% if metadata_error %}<p class="qm-error-summary" role="alert">{{ metadata_error }}</p>{% endif %}
         <form method="post" action="{{ url_for('dimension_reports.update_metadata', report_id=report.id) }}">
             {{ fields.security() }}
-            {% set values = metadata_values if metadata_values is defined else dict(title=report.title, reference=report.reference, article_no=report.article_no, tool_no=report.tool_no, reason=report.reason, measured_on=report.measured_on.isoformat()) %}
+            {% set values = metadata_values %}
             {% include 'quality/dimension_reports/metadata_fields.html' %}
             <button type="submit" class="btn-primary">Berichtsdaten speichern</button>
         </form>

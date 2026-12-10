@@ -25,6 +25,7 @@ def report_pdf(report):
             ["Anlass", REASONS[report.reason]],
             ["Referenz", report.reference or "-"],
             ["Artikelnummer", report.article_no or "-"],
+            ["Artikelbezeichnung", report.article_name or "-"],
             ["Werkzeugnummer", report.tool_no or "-"],
         ], [43, 127], styles),
         Spacer(1, 10),

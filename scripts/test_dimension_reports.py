@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+from unittest.mock import patch
 
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
@@ -18,12 +19,14 @@ from factoryos.modules.admin.permissions.models import Permission
 from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.dimension_reports.models import DimensionReport, DimensionResult
 from factoryos.modules.sampling.models import SamplingOrder
+from factoryos.modules.masterdata.articles.models import Article
+from factoryos.modules.masterdata.tools.models import Tool
 from scripts.upgrade_dimension_reports import run_upgrade
 
 BASE = "/quality/dimension-reports"
 CSRF = "measure-report-csrf"
 META = dict(title="Erstmessung <Kunde>", reference="M-0815", reason="sampling",
-            measured_on="2026-12-10", article_no="ART-1", tool_no="WK-1")
+            measured_on="2026-12-10")
 POINT = dict(name="Breite", target_value="10", tolerance_minus="0,1", tolerance_plus="0,2", unit="mm")
 
 
@@ -43,9 +46,9 @@ def png():
     return buffer
 
 
-def pdf_drawing():
+def pdf_drawing(password=None):
     buffer = BytesIO()
-    pdf = Canvas(buffer)
+    pdf = Canvas(buffer, encrypt=password)
     pdf.drawString(60, 700, "Synthetic test drawing")
     pdf.showPage()
     pdf.drawString(60, 700, "Second page")
@@ -67,7 +70,32 @@ with app.app_context():
         "qm_dimension_reports", "qm_dimension_report_results"
     }
 
-    admin = client_for(db.session.merge(fixture["user"]))
+    user = db.session.merge(fixture["user"])
+    article = Article(article_no="ART-QS-1", article_name="Deckel QS")
+    tool = Tool(tool_no="WK-ART-1")
+    article.tools.append(tool)
+    db.session.add(article)
+    other_article = Article(article_no="ART-QS-2", article_name="Gehäuse")
+    other_tool = Tool(tool_no="WK-ART-2")
+    other_article.tools.append(other_tool)
+    db.session.add(other_article)
+    db.session.commit()
+    user_id = user.id
+    META.update(article_id=str(article.id))
+    tool_id = str(tool.id)
+    with db.engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN article_name")
+        connection.exec_driver_sql("""
+            INSERT INTO qm_dimension_reports (title, reason, reference, article_no, tool_no,
+                measured_on, created_at, created_by_id, revision)
+            VALUES ('Altbericht', 'other', '', '', '', '2026-12-10', CURRENT_TIMESTAMP, ?, 1)
+        """, (user_id,))
+    run_upgrade(check_only=True)
+    assert "article_name" not in {col["name"] for col in inspect(db.engine).get_columns("qm_dimension_reports")}
+    run_upgrade()
+    run_upgrade()
+    assert db.session.get(DimensionReport, 1).article_name is None
+    admin = client_for(user)
     reader_role = Role(name="dimension-reader", active=True)
     view = Permission.query.filter_by(name="quality.view").first() or Permission(name="quality.view")
     reader_role.permissions.append(view)
@@ -82,20 +110,29 @@ with app.app_context():
     assert reader.get(BASE + "/new").status_code == 403
     assert admin.post(BASE + "/new", data=META).status_code == 400
     assert admin.post(BASE + "/new", data=dict(META, reason="bad", access_csrf=CSRF)).status_code == 400
+    assert admin.get(BASE + "/1").status_code == 200
+    assert admin.post(BASE + "/new", data=dict(META, article_id="", article_no="FREE", access_csrf=CSRF)).status_code == 400
+    assert admin.post(BASE + "/new", data=dict(META, article_id="9999999", access_csrf=CSRF)).status_code == 400
+    assert admin.post(BASE + "/new", data=dict(META, tool_id="9999999", access_csrf=CSRF)).status_code == 400
+    create_html = admin.get(BASE + "/new").text
+    assert "ART-QS-1 · Deckel QS" in create_html and f'data-tools="{tool_id}"' in create_html
 
     def create(**changes):
-        response = admin.post(BASE + "/new", data=dict(META, access_csrf=CSRF, **changes))
+        response = admin.post(BASE + "/new", data={**META, "access_csrf": CSRF, **changes})
         assert response.status_code == 303, response.text
         return response.location
 
-    url = create()
+    url = create(article_no="IGNORIEREN", article_name="IGNORIEREN", tool_no="IGNORIEREN")
     # Other orders use the same marker operations without sharing data.
     second_response = admin.post(BASE + "/new", data={**META, "title": "Reklamation 2",
-                                                      "reason": "complaint", "access_csrf": CSRF})
+                                                      "reason": "complaint", "tool_id": tool_id, "access_csrf": CSRF})
     assert second_response.status_code == 303
     other = second_response.location
     report_id = int(url.rsplit("/", 1)[1])
 
+    saved = db.session.get(DimensionReport, report_id)
+    assert (saved.article_no, saved.article_name, saved.tool_no) == ("ART-QS-1", "Deckel QS", "")
+    assert db.session.get(DimensionReport, int(other.rsplit("/", 1)[1])).tool_no == "WK-ART-1"
     assert "Erstmessung &lt;Kunde&gt;" in reader.get(url).text
     assert "Prüfmaß manuell hinzufügen" not in reader.get(url).text
     assert "Nachträgliche Kundenanforderung" in admin.get(BASE + "/new").text
@@ -126,8 +163,17 @@ with app.app_context():
     assert image_response.status_code == 200 and image_response.headers["Cache-Control"] == "private, no-store"
     assert Image.open(BytesIO(image_response.data)).size == (1600, 1200)
     assert outsider.get(url + "/drawing").status_code == 403
-    assert form(other + "/drawing", {"drawing": (pdf_drawing(), "test.pdf")}, report_url=other).status_code == 303
-    assert reader.get(other + "/drawing").status_code == 200
+    with patch.dict(os.environ, {"PATH": ""}):
+        wrapped = BytesIO(b"\xef\xbb\xbf\n" + pdf_drawing().getvalue())
+        assert form(other + "/drawing", {"drawing": (wrapped, "Zeichnung.PDF")}, report_url=other).status_code == 303
+        assert reader.get(other + "/drawing").status_code == 200
+        assert form(other + "/drawing", {"drawing": (pdf_drawing("passwort"), "protected.pdf")}, report_url=other).status_code == 303
+        assert "passwortgeschützt" in admin.get(other).text
+        assert form(other + "/drawing", {"drawing": (BytesIO(b"not a pdf"), "broken.pdf")}, report_url=other).status_code == 303
+        assert "Die PDF-Datei konnte nicht gelesen werden" in admin.get(other).text
+        assert reader.get(other + "/drawing").status_code == 200
+    assert form(BASE + "/1/metadata", {**META, "article_id": ""}, report_url=BASE + "/1").status_code == 400
+    assert form(BASE + "/1/metadata", META, report_url=BASE + "/1").status_code == 303
     assert form(url + "/metadata", {**META, "reference": "M-0815-2"}).status_code == 303
 
     start = stored_revision()
@@ -157,6 +203,7 @@ with app.app_context():
     fixture_dir = os.environ.get("FACTORYOS_DIMENSION_FIXTURE")
     if fixture_dir:
         folder = Path(fixture_dir)
+        folder.joinpath("new-report.html").write_text(create_html, encoding="utf-8")
         folder.joinpath("report.html").write_text(admin.get(url).text, encoding="utf-8")
         folder.joinpath("drawing.jpg").write_bytes(image_response.data)
         new_id = first["id"] + 100

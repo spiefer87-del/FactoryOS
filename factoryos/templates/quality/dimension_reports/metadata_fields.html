@@ -7,6 +7,31 @@
     </div>
     {% endfor %}
     <div class="qm-field">
+        <label for="report-article">Artikel *</label>
+        <select id="report-article" name="article_id" required aria-describedby="report-article-hint">
+            <option value="">Artikel auswählen</option>
+            {% for article in articles %}
+            <option value="{{ article.id }}" data-tools="{{ article.tools | map(attribute='id') | join(',') }}"{% if values.get('article_id') == article.id|string %} selected{% endif %}>{{ article.article_no }} · {{ article.article_name }}</option>
+            {% endfor %}
+        </select>
+        <small id="report-article-hint">Nach Artikelnummer oder Artikelbezeichnung suchen.</small>
+    </div>
+    {% set selected = articles | selectattr('id', 'equalto', values.get('article_id', '')|int) | first | default(none) %}
+    <div class="qm-field">
+        <label for="report-tool">Werkzeugnummer (optional)</label>
+        <select id="report-tool" name="tool_id">
+            <option value="">Ohne Werkzeug</option>
+            {% for tool in tools %}
+            <option value="{{ tool.id }}" {% if values.get('tool_id') == tool.id|string %}selected{% endif %}>{{ tool.tool_no }}{% if tool.name %} · {{ tool.name }}{% endif %}</option>
+            {% endfor %}
+        </select>
+        <small id="report-tool-hint" aria-live="polite">
+            {% if selected and selected.tools %}
+            Zugeordnete Werkzeuge: {{ selected.tools | map(attribute='tool_no') | sort | join(', ') }}
+            {% else %}Zugeordnete Werkzeuge werden nach Artikelauswahl vorgeschlagen.{% endif %}
+        </small>
+    </div>
+    <div class="qm-field">
         <label for="report-reason">Anlass</label>
         <select id="report-reason" name="reason" required>
             <option value="">Bitte auswählen</option>
