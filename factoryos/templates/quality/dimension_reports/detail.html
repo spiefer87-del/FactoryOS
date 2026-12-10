@@ -1,0 +1,82 @@
+{% extends 'quality/dimension_reports/base.html' %}
+{% block report_attrs %}data-csrf="{{ security_csrf_token() }}" data-revision="{{ revision_token }}"
+    data-marker-base="{{ url_for('dimension_reports.marker', report_id=report.id, operation='add_point').rsplit('/', 1)[0] }}"{% endblock %}
+{% block report_content %}
+{% import 'quality/inspection_plan/components/fields.html' as fields with context %}
+{% set editable = can_access('dimension_reports.create') %}
+<nav class="qm-top-actions">
+    <a class="btn-secondary" href="{{ url_for('dimension_reports.overview') }}">← Maßberichte</a>
+    {% if can_access('dimension_reports.pdf') %}<a class="btn-primary" href="{{ url_for('dimension_reports.pdf', report_id=report.id) }}">PDF exportieren</a>{% endif %}
+</nav>
+<section class="qm-module" id="berichtsdaten">
+    <h2>Maßbericht #{{ report.id }} · {{ report.title }}</h2>
+    <dl class="qm-settings-view">
+        <div><dt>Anlass</dt><dd>{{ reasons[report.reason] }}</dd></div>
+        <div><dt>Messdatum</dt><dd>{{ report.measured_on.strftime('%d.%m.%Y') }}</dd></div>
+        <div><dt>Referenz</dt><dd>{{ report.reference or '–' }}</dd></div>
+        <div><dt>Artikelnummer</dt><dd>{{ report.article_no or '–' }}</dd></div>
+        <div><dt>Werkzeugnummer</dt><dd>{{ report.tool_no or '–' }}</dd></div>
+    </dl>
+    {% if editable %}
+    <details {% if metadata_error %}open{% endif %}><summary>Berichtsdaten bearbeiten</summary>
+        {% if metadata_error %}<p class="qm-error-summary" role="alert">{{ metadata_error }}</p>{% endif %}
+        <form method="post" action="{{ url_for('dimension_reports.update_metadata', report_id=report.id) }}">
+            {{ fields.security() }}
+            {% set values = metadata_values if metadata_values is defined else dict(title=report.title, reference=report.reference, article_no=report.article_no, tool_no=report.tool_no, reason=report.reason, measured_on=report.measured_on.isoformat()) %}
+            {% include 'quality/dimension_reports/metadata_fields.html' %}
+            <button type="submit" class="btn-primary">Berichtsdaten speichern</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+<section class="qm-module" id="masspruefung">
+    <h2>Maßprüfung</h2>
+    {% if editable and report.drawing_name %}
+        {% set marker_create_url = url_for('dimension_reports.marker', report_id=report.id, operation='create_characteristic_with_marker') %}
+        {% include 'quality/inspection_plan/components/marker_modal.html' %}
+    {% endif %}
+    {% set marked = report.points | selectattr('pos_x', 'number') | list %}
+    {% if editable and not marked %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('dimension_reports.drawing', report_id=report.id) }}" class="qm-edit-form">
+        {{ fields.security() }}
+        <label>Zeichnung (PDF, JPEG, PNG oder WebP)<input type="file" name="drawing" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>
+        <button type="submit" class="btn-secondary">{{ 'Zeichnung ersetzen' if report.drawing_name else 'Zeichnung hochladen' }}</button>
+        {% if not report.drawing_name %}<small>Bei PDFs wird die erste Seite übernommen.</small>{% endif %}
+    </form>
+    {% endif %}
+    <div class="qm-dimension-legacy">
+        <div class="qm-section">
+            {% if report.drawing_name %}
+            <div class="drawing-toolbar"><div class="zoom-controls"><button type="button" class="zoom-in" aria-label="Vergrößern">+</button><button type="button" class="zoom-out" aria-label="Verkleinern">−</button><button type="button" class="zoom-reset">Zoom zurücksetzen</button></div></div>
+            <div class="qm-drawing-area">
+                <div class="drawing-wrapper"><div class="drawing-stage">
+                    <img src="{{ url_for('dimension_reports.drawing', report_id=report.id, v=report.revision) }}" class="drawing-img" data-section="{{ report.id }}" data-status="{{ 'draft' if editable else 'locked' }}" alt="Zeichnung: {{ report.drawing_name }}">
+                    {% for point in marked %}
+                    <div class="marker" data-id="{{ point.id }}" data-status="{{ 'draft' if editable else 'locked' }}" data-rotation="{{ point.rotation }}"
+                         style="left:{{ point.pos_x }}px;top:{{ point.pos_y }}px;--rotation:{{ point.rotation }}deg;transform:translate(-50%,-50%) rotate({{ point.rotation }}deg)">
+                        <div class="marker-circle"><span class="marker-number">{{ point.sort_order }}</span></div><div class="marker-arrow"></div>
+                    </div>
+                    {% endfor %}
+                </div><div class="scroll-hint">Zeichnung seitlich verschieben und zoomen</div></div>
+            </div>
+            {% elif not editable %}<p>Keine Zeichnung hinterlegt.</p>{% endif %}
+            <h3 id="messwerte">Prüfmaße und Messwerte</h3>
+            <div class="qm-table-scroll">
+                <table>
+                    <thead><tr><th>Nr.</th><th>Merkmal</th><th>Soll</th><th>Tol. −</th><th>Tol. +</th><th>Einheit</th><th>Istwerte</th><th>Bewertung</th></tr></thead>
+                    <tbody>{% for point in report.points %}<tr class="characteristic-row" data-id="{{ point.id }}">
+                        <td class="char-number">{{ point.sort_order }}</td><td>{{ point.name }}</td>
+                        <td>{{ point.target_value }}</td><td>{{ point.tolerance_minus }}</td><td>{{ point.tolerance_plus }}</td><td>{{ point.unit }}</td>
+                        <td>{{ point.readings | join(' / ') if point.readings else '–' }}</td><td>{{ result_status(point) }}</td>
+                    </tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% if editable %}
+        {% for point in report.points %}{% include 'quality/dimension_reports/measurement.html' %}{% endfor %}
+        {% with point=none %}{% include 'quality/dimension_reports/measurement.html' %}{% endwith %}
+    {% endif %}
+</section>
+<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261210-dimension-reports') }}"></script>
+{% endblock %}

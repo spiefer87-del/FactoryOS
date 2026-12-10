@@ -1,0 +1,20 @@
+<div class="qm-field-grid">
+    {% for key, label, maximum in metadata_fields %}
+    <div class="qm-field">
+        <label for="report-{{ key }}">{{ label }}</label>
+        <input id="report-{{ key }}" name="{{ key }}" maxlength="{{ maximum }}" value="{{ values.get(key, '') }}"{% if key == 'title' %} required{% endif %}
+               {% if key == 'reference' %}placeholder="z. B. Musterungs-, Reklamations- oder Kundenvorgangsnummer"{% endif %}>
+    </div>
+    {% endfor %}
+    <div class="qm-field">
+        <label for="report-reason">Anlass</label>
+        <select id="report-reason" name="reason" required>
+            <option value="">Bitte auswählen</option>
+            {% for code,label in reasons.items() %}<option value="{{ code }}"{% if values.get('reason') == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="qm-field">
+        <label for="report-measured-on">Messdatum</label>
+        <input type="date" id="report-measured-on" name="measured_on" value="{{ values.get('measured_on', '') }}" required>
+    </div>
+</div>

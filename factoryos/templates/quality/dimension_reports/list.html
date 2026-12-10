@@ -1,0 +1,34 @@
+{% extends 'quality/dimension_reports/base.html' %}
+{% block report_content %}
+<nav class="qm-top-actions" aria-label="Maßberichte">
+    <a class="btn-secondary" href="{{ url_for('quality.dashboard') }}">← Qualität</a>
+    {% if can_access('dimension_reports.create') %}<a class="btn-primary" href="{{ url_for('dimension_reports.create') }}">Maßbericht anlegen</a>{% endif %}
+</nav>
+<h2>Maßberichte</h2>
+<div class="fos-table-wrapper">
+    <div class="fos-table-toolbar">
+        <input class="fos-search" data-table-search="dimension-report-table" placeholder="Maßbericht suchen …" aria-label="Maßbericht suchen">
+        <form method="get" class="qm-module-actions">
+            <label for="dimension-report-reason">Anlass</label>
+            <select id="dimension-report-reason" name="reason">
+                <option value="">Alle Anlässe</option>
+                {% for code,label in reasons.items() %}<option value="{{ code }}"{% if selected == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn-secondary">Filtern</button>
+        </form>
+    </div>
+    {% if reports %}
+    <div class="fos-table-container">
+        <table class="fos-table" id="dimension-report-table">
+            <thead><tr><th>Bericht</th><th>Messdatum</th><th>Anlass</th><th>Referenz</th><th>Artikelnummer</th><th>Werkzeugnummer</th></tr></thead>
+            <tbody>{% for report in reports %}<tr>
+                <td><a class="table-main-link" href="{{ url_for('dimension_reports.detail', report_id=report.id) }}">#{{ report.id }} · {{ report.title }}</a></td>
+                <td>{{ report.measured_on.strftime('%d.%m.%Y') }}</td><td>{{ reasons[report.reason] }}</td>
+                <td>{{ report.reference or '–' }}</td><td>{{ report.article_no or '–' }}</td><td>{{ report.tool_no or '–' }}</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    <div class="fos-pagination" data-table="dimension-report-table"></div>
+    {% else %}<p>Keine passenden Maßberichte vorhanden.</p>{% endif %}
+</div>
+{% endblock %}

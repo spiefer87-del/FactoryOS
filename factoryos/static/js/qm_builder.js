@@ -8,7 +8,14 @@ async function qmFetch(url, options = {}) {
     }
     const response = await fetch(url, {...options, headers});
     if (!response.ok) {
-        const message = response.status === 409 ? "Der Prüfplan wurde geändert oder ist gesperrt. Bitte neu laden." : "Speichern fehlgeschlagen. Bitte Angaben und Berechtigung prüfen (Fehler " + response.status + ").";
+        let message = response.status === 409 ? "Der Prüfplan wurde geändert oder ist gesperrt. Bitte neu laden." : "Speichern fehlgeschlagen. Bitte Angaben und Berechtigung prüfen (Fehler " + response.status + ").";
+        if (root?.dataset.markerBase) {
+            if (response.status === 409) message = "Der Maßbericht wurde zwischenzeitlich geändert. Bitte neu laden.";
+            if (response.status === 400 && response.headers.get("Content-Type")?.includes("application/json")) {
+                const details = await response.json();
+                if (details.error) message = details.error;
+            }
+        }
         alert(message);
         throw new Error(message);
     }
@@ -26,6 +33,11 @@ let pressTimer = null
 let longPressTriggered = false
 
 document.addEventListener("DOMContentLoaded", function(){
+    const markerBase = document.querySelector(".qm-plan")?.dataset.markerBase;
+    const markerUrl = operation => `${markerBase || "/quality/inspection-plans"}/${operation}`;
+    const zoomKey = index => markerBase ? `qm_zoom_state_${markerBase}_${index}` : `qm_zoom_state_${index}`;
+
+    const autoOpenKey = markerBase ? "qm_report_auto_open_modal" : "qm_auto_open_modal";
 
     // ======================================
     // BROWSER SCROLL RESTORE DEAKTIVIEREN
@@ -45,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(autoOpenCheckbox){
 
         const saved =
-            localStorage.getItem("qm_auto_open_modal")
+            localStorage.getItem(autoOpenKey)
 
         if(saved !== null){
 
@@ -61,7 +73,7 @@ document.addEventListener("DOMContentLoaded", function(){
             function(){
 
                 localStorage.setItem(
-                    "qm_auto_open_modal",
+                    autoOpenKey,
                     autoOpenCheckbox.checked
                 )
             }
@@ -163,6 +175,10 @@ document.addEventListener("DOMContentLoaded", function(){
         row.cells[0].textContent = data.number;
         for (const value of [data.name, data.target_value, data.tolerance_minus, data.tolerance_plus, data.unit]) {
             row.insertCell().textContent = value ?? "";
+        }
+        if (markerBase) {
+            row.insertCell().textContent = "–";
+            row.insertCell().textContent = "Offen";
         }
         section.querySelector("[data-qm-add-measurement]").insertAdjacentHTML("beforebegin", data.measurement_editor);
 
@@ -306,7 +322,7 @@ document.addEventListener("DOMContentLoaded", function(){
                     )) return
         
                     qmFetch(
-                        "/quality/inspection-plans/delete_characteristic_marker",
+                        markerUrl("delete_characteristic_marker"),
                         {
                             method:"POST",
                             headers:{
@@ -409,6 +425,7 @@ document.addEventListener("DOMContentLoaded", function(){
                     marker.dataset.rotation || 0
                 )
 
+            const previousRotation = rotation
             rotation += 15
 
             if(rotation >= 360){
@@ -426,7 +443,7 @@ document.addEventListener("DOMContentLoaded", function(){
                 `translate(-50%, -50%) rotate(${rotation}deg)`
 
             qmFetch(
-                "/quality/inspection-plans/rotate_characteristic_marker",
+                markerUrl("rotate_characteristic_marker"),
                 {
                     method:"POST",
                     headers:{
@@ -437,7 +454,12 @@ document.addEventListener("DOMContentLoaded", function(){
                         rotation: rotation
                     })
                 }
-            )
+            ).catch(() => {
+                if (!markerBase) return;
+                marker.dataset.rotation = previousRotation;
+                marker.style.setProperty("--rotation", previousRotation + "deg");
+                marker.style.transform = `translate(-50%, -50%) rotate(${previousRotation}deg)`;
+            })
         })
     }
 
@@ -460,7 +482,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
             const img = wrapper.querySelector(".drawing-img")
 
-            if(!img || img.dataset.status !== "draft"){
+            if(!img || img.dataset.status !== "draft" || (markerBase && e.target !== img)){
                 return
             }
 
@@ -491,7 +513,7 @@ document.addEventListener("DOMContentLoaded", function(){
                     .indexOf(area)
             
                 const storageKey =
-                    `qm_zoom_state_${areaIndex}`
+                    zoomKey(areaIndex)
             
                 const existing =
                     JSON.parse(
@@ -541,7 +563,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
             else{
 
-                qmFetch("/quality/inspection-plans/add_point",{
+                qmFetch(markerUrl("add_point"),{
                     method:"POST",
                     headers:{
                         "Content-Type":"application/json"
@@ -616,8 +638,9 @@ document.addEventListener("DOMContentLoaded", function(){
         const y =
             parseFloat(activeMarker.style.top)
 
+        const movedMarker = activeMarker
         qmFetch(
-            "/quality/inspection-plans/update_characteristic_position",
+            markerUrl("update_characteristic_position"),
             {
                 method:"POST",
                 headers:{
@@ -629,7 +652,9 @@ document.addEventListener("DOMContentLoaded", function(){
                     y: y
                 })
             }
-        )
+        ).catch(() => {
+            if (markerBase) window.location.reload();
+        })
 
         activeMarker = null
 
@@ -663,8 +688,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
         if(!stage) return
 
-        const storageKey =
-            `qm_zoom_state_${index}`
+        const storageKey = zoomKey(index)
 
         let zoom = 1
 

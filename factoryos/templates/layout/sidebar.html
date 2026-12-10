@@ -45,7 +45,7 @@
 
 
         {% if can_access('quality.dashboard') %}<li>
-            <a class="{% if request.blueprint == 'quality' %}active{% endif %}"
+            <a class="{% if request.blueprint in ['quality', 'dimension_reports'] %}active{% endif %}"
                href="{{ url_for('quality.dashboard') }}">
 
                <span class="sidebar-icon">🔬</span>

@@ -1,0 +1,13 @@
+{% extends 'quality/dimension_reports/base.html' %}
+{% block report_content %}
+<nav class="qm-top-actions"><a class="btn-secondary" href="{{ url_for('dimension_reports.overview') }}">← Maßberichte</a></nav>
+<section class="qm-module">
+    <h2>Maßbericht anlegen</h2>
+    {% if error %}<p class="qm-error-summary" role="alert">{{ error }}</p>{% endif %}
+    <form method="post">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        {% include 'quality/dimension_reports/metadata_fields.html' %}
+        <button type="submit" class="btn-primary">Maßbericht anlegen</button>
+    </form>
+</section>
+{% endblock %}

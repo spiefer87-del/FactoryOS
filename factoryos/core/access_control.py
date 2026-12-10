@@ -74,6 +74,12 @@ def policy(endpoint, view=None):
         return ("quality" if blueprint in ("quality_gauges", "inspection") else blueprint) + ".view"
     if blueprint in ("articles", "customers", "tools", "orders", "sampling") and action in ("create", "edit", "delete"):
         return blueprint + "." + action
+    if blueprint == "dimension_reports":
+        if action == "pdf":
+            return "quality.pdf_export"
+        if action in ("overview", "detail") or (action == "drawing" and has_request_context() and request.method in ("GET", "HEAD")):
+            return "quality.view"
+        return "quality.inspect"
     if blueprint == "inspection":
         if action == 'quality_version_edit' and has_request_context() and request.method in ('GET','HEAD'):
             return 'quality.view'

@@ -1,0 +1,179 @@
+"""Integration checks with synthetic reports and an isolated SQLite database."""
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import runpy
+
+from PIL import Image
+from reportlab.pdfgen.canvas import Canvas
+from sqlalchemy import inspect
+
+fixture = runpy.run_path(str(Path(__file__).with_name("test_sampling_orders.py")))
+app = fixture["app"]
+
+from factoryos.extensions import db
+from factoryos.models.user import User
+from factoryos.modules.admin.permissions.models import Permission
+from factoryos.modules.admin.roles.models import Role
+from factoryos.modules.dimension_reports.models import DimensionReport, DimensionResult
+from factoryos.modules.sampling.models import SamplingOrder
+from scripts.upgrade_dimension_reports import run_upgrade
+
+BASE = "/quality/dimension-reports"
+CSRF = "measure-report-csrf"
+META = dict(title="Erstmessung <Kunde>", reference="M-0815", reason="sampling",
+            measured_on="2026-12-10", article_no="ART-1", tool_no="WK-1")
+POINT = dict(name="Breite", target_value="10", tolerance_minus="0,1", tolerance_plus="0,2", unit="mm")
+
+
+def client_for(user):
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user.id)
+        session["_fresh"] = True
+        session["access_csrf"] = CSRF
+    return client
+
+
+def png():
+    buffer = BytesIO()
+    Image.new("RGB", (380, 240), "#ddd").save(buffer, "PNG")
+    buffer.seek(0)
+    return buffer
+
+
+def pdf_drawing():
+    buffer = BytesIO()
+    pdf = Canvas(buffer)
+    pdf.drawString(60, 700, "Synthetic test drawing")
+    pdf.showPage()
+    pdf.drawString(60, 700, "Second page")
+    pdf.save()
+    buffer.seek(0)
+    return buffer
+
+
+with app.app_context():
+    # Simulate the upgrade with existing sampling orders and the original QM schema.
+    DimensionResult.__table__.drop(db.engine)
+    DimensionReport.__table__.drop(db.engine)
+    original_tables = set(inspect(db.engine).get_table_names())
+    run_upgrade(check_only=True)
+    assert set(inspect(db.engine).get_table_names()) == original_tables
+    run_upgrade()
+    run_upgrade()
+    assert set(inspect(db.engine).get_table_names()) - original_tables == {
+        "qm_dimension_reports", "qm_dimension_report_results"
+    }
+
+    admin = client_for(db.session.merge(fixture["user"]))
+    reader_role = Role(name="dimension-reader", active=True)
+    view = Permission.query.filter_by(name="quality.view").first() or Permission(name="quality.view")
+    reader_role.permissions.append(view)
+    reader_user = User(username="qs-reader", role=reader_role, active=True, password_hash="unused")
+    outsider_user = User(username="no-qs-access", role=Role(name="no-qs", active=True),
+                         active=True, password_hash="unused")
+    db.session.add_all([reader_user, outsider_user])
+    db.session.commit()
+    reader, outsider = client_for(reader_user), client_for(outsider_user)
+    assert BASE in admin.get("/quality/dashboard").text
+    assert outsider.get(BASE + "/").status_code == 403
+    assert reader.get(BASE + "/new").status_code == 403
+    assert admin.post(BASE + "/new", data=META).status_code == 400
+    assert admin.post(BASE + "/new", data=dict(META, reason="bad", access_csrf=CSRF)).status_code == 400
+
+    def create(**changes):
+        response = admin.post(BASE + "/new", data=dict(META, access_csrf=CSRF, **changes))
+        assert response.status_code == 303, response.text
+        return response.location
+
+    url = create()
+    # Other orders use the same marker operations without sharing data.
+    second_response = admin.post(BASE + "/new", data={**META, "title": "Reklamation 2",
+                                                      "reason": "complaint", "access_csrf": CSRF})
+    assert second_response.status_code == 303
+    other = second_response.location
+    report_id = int(url.rsplit("/", 1)[1])
+
+    assert "Erstmessung &lt;Kunde&gt;" in reader.get(url).text
+    assert "Prüfmaß manuell hinzufügen" not in reader.get(url).text
+    assert "Nachträgliche Kundenanforderung" in admin.get(BASE + "/new").text
+    assert "Reklamation 2" not in reader.get(BASE + "/?reason=sampling").text
+    assert "Reklamation 2" in reader.get(BASE + "/?reason=complaint").text
+    assert reader.get(url + "/pdf").status_code == 403
+
+    def stored_revision(path=url):
+        db.session.expire_all()
+        return str(db.session.get(DimensionReport, int(path.rsplit("/", 1)[1])).revision)
+
+    def form(path, data, report_url=url):
+        return admin.post(path, data={"access_csrf": CSRF, "revision_token": stored_revision(report_url), **data})
+
+    def marker(action, data, expected=200, token=None, report_url=url):
+        response = admin.post(f"{report_url}/markers/{action}", json=data,
+                              headers={"X-Access-CSRF": CSRF, "X-QM-Revision": token or stored_revision(report_url)})
+        assert response.status_code == expected, response.text[:1200]
+        if expected == 200:
+            assert response.headers["X-QM-Revision"] == stored_revision(report_url)
+        return response
+
+    assert reader.get(url + "/drawing").status_code == 404
+    assert form(url + "/drawing", {"drawing": (BytesIO(b"invalid"), "not.png")}).status_code == 303
+    assert reader.get(url + "/drawing").status_code == 404
+    assert form(url + "/drawing", {"drawing": (png(), "test.png")}).status_code == 303
+    image_response = reader.get(url + "/drawing")
+    assert image_response.status_code == 200 and image_response.headers["Cache-Control"] == "private, no-store"
+    assert Image.open(BytesIO(image_response.data)).size == (1600, 1200)
+    assert outsider.get(url + "/drawing").status_code == 403
+    assert form(other + "/drawing", {"drawing": (pdf_drawing(), "test.pdf")}, report_url=other).status_code == 303
+    assert reader.get(other + "/drawing").status_code == 200
+    assert form(url + "/metadata", {**META, "reference": "M-0815-2"}).status_code == 303
+
+    start = stored_revision()
+    marker("add_point", {"section_id": report_id, "pos_x": "nan", "pos_y": 100}, expected=400)
+    assert stored_revision() == start
+    first = marker("add_point", {"section_id": report_id, "pos_x": 80, "pos_y": 100}).get_json()
+    assert "Ein Messwert" in first["measurement_editor"] or "ein Messwert pro Zeile" in first["measurement_editor"]
+    assert "Prüfmaß 1 bearbeiten" in first["measurement_editor"]
+    assert f'name="revision_token" value="{stored_revision()}"' in first["measurement_editor"]
+    marker("add_point", {"section_id": report_id, "pos_x": 89, "pos_y": 100}, expected=409, token=start)
+    assert form(url + "/drawing", {"drawing": (png(), "replace.png")}).status_code == 409
+    second = marker("create_characteristic_with_marker", {
+        **POINT, "section_id": report_id, "pos_x": 120, "pos_y": 100,
+    }).get_json()
+    marker("update_characteristic_position", {"id": second["id"], "x": 400, "y": 120})
+    marker("rotate_characteristic_marker", {"id": second["id"], "rotation": 15})
+    assert reader.post(f"{url}/markers/delete_characteristic_marker", json={"id": second["id"]},
+                       headers={"X-Access-CSRF": CSRF, "X-QM-Revision": stored_revision()}).status_code == 403
+    marker("delete_characteristic_marker", {"id": second["id"]}, report_url=other, expected=404)
+    assert form(f"{url}/measurement/{second['id']}", {**POINT, "readings": "abc"}).status_code == 400
+    assert form(f"{url}/measurement/{second['id']}", {**POINT, "readings": "9,9\n10,2", "note": "Grenzwerte"}).status_code == 303
+    assert ">i. O.</td>" in reader.get(url).text
+    assert form(url + "/measurement", {**POINT, "name": "Länge", "readings": "10,21"}).status_code == 303
+    assert "n. i. O." in reader.get(url).text
+    assert admin.get(url + "/pdf").data.startswith(b"%PDF-")
+
+    fixture_dir = os.environ.get("FACTORYOS_DIMENSION_FIXTURE")
+    if fixture_dir:
+        folder = Path(fixture_dir)
+        folder.joinpath("report.html").write_text(admin.get(url).text, encoding="utf-8")
+        folder.joinpath("drawing.jpg").write_bytes(image_response.data)
+        new_id = first["id"] + 100
+        editor = first["measurement_editor"].replace(f"measurement-{first['id']}", f"measurement-{new_id}")
+        folder.joinpath("marker.json").write_text(
+            json.dumps(first | {"id": new_id, "number": 4, "measurement_editor": editor}), encoding="utf-8"
+        )
+    marker("delete_characteristic_marker", {"id": first["id"]})
+    db.session.expire_all()
+    point = db.session.get(DimensionResult, second["id"])
+    assert point.sort_order == 1 and point.rotation == 15 and (point.pos_x, point.pos_y) == (400, 120)
+
+    sample = SamplingOrder.query.first()
+    assert sample is not None
+    sample.snapshot = {**sample.snapshot, "tool": {"number": "HIST-558"}}
+    db.session.commit()
+    listing = admin.get("/orders/sampling/").text
+    assert "<th>Werkzeugnummer</th>" in listing and "<td>HIST-558</td>" in listing
+
+print("PASS: Maßberichte, Migration, Zeichnungen, Marker, Toleranz, PDF, Rollen und Werkzeugnummer")

@@ -1,0 +1,33 @@
+{% import 'quality/inspection_plan/components/fields.html' as fields with context %}
+{% set group='measurement-' ~ (point.id if point else 'new-' ~ report.id) %}
+{% set form_values=submitted if submitted is defined and open_id == (point.id if point else none) else none %}
+<details id="{{ group }}" {% if not point %}data-qm-add-measurement{% endif %} {% if form_values %}open{% endif %}>
+    <summary>{{ ('Prüfmaß ' ~ point.sort_order ~ ' bearbeiten') if point else 'Prüfmaß manuell hinzufügen' }}</summary>
+    {% if form_values %}<p class="qm-error-summary" role="alert">{{ measurement_error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('dimension_reports.save_measurement', report_id=report.id, point_id=point.id if point else none) }}">
+        {{ fields.security() }}
+        <div class="qm-field-grid">
+            {% for key,label,limit in measurement_fields %}
+            <div class="qm-field">
+                <label for="{{ group }}-{{ key }}">{{ label }}</label>
+                <input id="{{ group }}-{{ key }}" name="{{ key }}" maxlength="{{ limit }}"
+                       value="{{ form_values.get(key, '') if form_values else (point|attr(key) if point else '') }}" required>
+            </div>
+            {% endfor %}
+            <div class="qm-field">
+                <label for="{{ group }}-readings">Istwerte (ein Messwert pro Zeile)</label>
+                <textarea id="{{ group }}-readings" name="readings" rows="3" maxlength="1200">{{ form_values.get('readings', '') if form_values else (point.readings | join('\n') if point else '') }}</textarea>
+            </div>
+            <div class="qm-field">
+                <label for="{{ group }}-note">Bemerkung</label>
+                <textarea id="{{ group }}-note" name="note" rows="3" maxlength="500">{{ form_values.get('note', '') if form_values else (point.note if point else '') }}</textarea>
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">Prüfmaß speichern</button>
+        {% if point %}
+        <button type="submit" class="btn-danger" formnovalidate
+                formaction="{{ url_for('dimension_reports.remove_measurement', report_id=report.id, point_id=point.id) }}"
+                onclick="return confirm('Prüfmaß mit Messwerten löschen?')">Entfernen</button>
+        {% endif %}
+    </form>
+</details>

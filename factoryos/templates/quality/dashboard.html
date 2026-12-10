@@ -24,6 +24,13 @@
     </div>
 
 </a>{% endif %}
+{% if can_access('dimension_reports.overview') %}
+<a href="{{ url_for('dimension_reports.overview') }}" class="dashboard-card">
+    <div class="card-icon">📏</div>
+    <div class="card-title">Maßberichte</div>
+    <div class="card-desc">Zeichnungen markieren, Messwerte erfassen und Berichte exportieren.</div>
+</a>
+{% endif %}
 {% if can_access('complaints.overview') %}<a href="{{ url_for('complaints.overview') }}" class="dashboard-card"><div class="card-icon">📨</div><div class="card-title">Reklamationen</div><div class="card-desc">Eigener Bereich für Reklamationen – Ablauf folgt</div></a>{% endif %}
 {% if can_access('article_defects.overview') %}<a href="{{ url_for('article_defects.overview') }}" class="dashboard-card"><div class="card-icon">📷</div><div class="card-title">Fehlerkatalog</div><div class="card-desc">Fehlerbilder, Fotos und Erfahrungen je Artikel</div></a>{% endif %}
 
