@@ -265,7 +265,7 @@ with app.app_context():
     portrait = PdfReader(BytesIO(portrait_pdf.data))
     assert len(portrait.pages) == 2 and portrait.pages[-1].mediabox.height > portrait.pages[-1].mediabox.width
     assert page_images(portrait.pages[-1], portrait)[0][3] > portrait.pages[-1].mediabox.height * 0.85
-    assert form(other + "/drawing", {"drawing": (pdf_drawing(rotated=True), "rotated.pdf")}, report_url=other).status_code == 303
+    assert form(other + "/drawing", {"drawing_action": "replace", "drawing": (pdf_drawing(rotated=True), "rotated.pdf")}, report_url=other).status_code == 303
     rotated = PdfReader(BytesIO(admin.get(other + "/pdf").data))
     assert rotated.pages[-1].mediabox.width > rotated.pages[-1].mediabox.height
 
@@ -310,6 +310,54 @@ with app.app_context():
     db.session.expire_all()
     point = db.session.get(DimensionResult, second["id"])
     assert point.sort_order == 1 and point.rotation == 15 and (point.pos_x, point.pos_y) == (400, 120)
+
+    # Replacing and removing drawings must never delete measurements or duplicate them.
+    drawing_url = url + "/drawing"
+    remove_url = drawing_url + "/remove"
+    html = admin.get(url).text
+    assert "Zeichnung ersetzen" in html and "Zeichnung entfernen" in html and "test.png" in html
+    assert "Zeichnung ersetzen" not in reader.get(url).text and "Zeichnung entfernen" not in reader.get(url).text
+    assert reader.post(remove_url, data=dict(access_csrf=CSRF, confirm_remove="yes",
+                                             revision_token=stored_revision())).status_code == 403
+    assert reader.post(drawing_url, data=dict(access_csrf=CSRF, drawing_action="replace",
+                                              drawing=(png(), "test.png"), revision_token=stored_revision())).status_code == 403
+    assert admin.post(remove_url, data=dict(confirm_remove="yes", revision_token=stored_revision())).status_code == 400
+    assert form(remove_url, {}).status_code == 400
+    assert form(remove_url, dict(confirm_remove="yes", revision_token=start)).status_code == 409
+    revision = stored_revision()
+    assert form(drawing_url, dict(drawing_action="replace", drawing=(BytesIO(b"invalid"), "broken.pdf"))).status_code == 303
+    assert "nicht gelesen" in admin.get(url).text
+    assert form(drawing_url, dict(drawing_action="replace", keep_markers="yes", drawing=(pdf_drawing(), "new.pdf"))).status_code == 303
+    assert "Bildgröße stimmt nicht" in admin.get(url).text
+    assert stored_revision() == revision and reader.get(drawing_url).data == image_response.data
+    assert (point.pos_x, point.pos_y, point.rotation) == (400, 120, 15)
+    assert form(drawing_url, dict(drawing_action="replace", keep_markers="yes", drawing=(png(), "revB.png"))).status_code == 303
+    assert stored_revision() != revision and saved.drawing_name == "revB.png"
+    assert (point.pos_x, point.pos_y, point.rotation) == (400, 120, 15)
+    assert form(drawing_url, dict(drawing_action="replace", drawing=(pdf_drawing(), "hoch.pdf"))).status_code == 303
+    assert saved.drawing_height > saved.drawing_width and saved.drawing_name == "hoch.pdf"
+    assert (point.pos_x, point.pos_y, point.rotation) == (None, None, 0)
+    assert point.readings == complete and point.note == "Grenzwerte" and point.sort_order == 1
+    assert len(saved.points) == 2 and 'id="report-placement"' in admin.get(url).text
+    position = dict(id=point.id, x=110, y=230)
+    marker("place_existing_marker", position, expected=404, report_url=other)
+    marker("place_existing_marker", dict(position, x=saved.drawing_width + 1), expected=400)
+    assert marker("place_existing_marker", position).get_json()["number"] == 1
+    marker("place_existing_marker", position, expected=409)
+    assert len(saved.points) == 2 and (point.pos_x, point.pos_y) == (110, 230)
+    assert export_drawing(saved)[1] == [dict(x=110, y=230, number=1, rotation=0)]
+    assert form(remove_url, dict(confirm_remove="yes")).status_code == 303
+    assert reader.get(drawing_url).status_code == 404 and "Zeichnung hochladen" in admin.get(url).text
+    assert (saved.drawing, saved.drawing_name, saved.drawing_width, saved.drawing_height) == (None,) * 4
+    assert (point.pos_x, point.pos_y) == (None, None)
+    assert len(saved.points) == 2 and point.readings == complete and point.note == "Grenzwerte"
+    marker("place_existing_marker", position, expected=404)
+    without = PdfReader(BytesIO(admin.get(url + "/pdf").data))
+    assert len(without.pages) == 1 and "10,2" in without.pages[0].extract_text()
+    assert form(drawing_url, {"drawing": (png(), "neu.png")}).status_code == 303
+    marker("place_existing_marker", position)
+    assert point.readings == complete and point.sort_order == 1 and len(saved.points) == 2
+    assert len(PdfReader(BytesIO(admin.get(url + "/pdf").data)).pages) == 2
 
     sample = SamplingOrder.query.first()
     assert sample is not None

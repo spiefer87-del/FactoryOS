@@ -34,6 +34,7 @@ let longPressTriggered = false
 
 document.addEventListener("DOMContentLoaded", function(){
     const markerBase = document.querySelector(".qm-plan")?.dataset.markerBase;
+    const placement = markerBase && document.getElementById("report-placement");
     const markerUrl = operation => `${markerBase || "/quality/inspection-plans"}/${operation}`;
     const zoomKey = index => markerBase ? `qm_zoom_state_${markerBase}_${index}` : `qm_zoom_state_${index}`;
 
@@ -138,6 +139,8 @@ document.addEventListener("DOMContentLoaded", function(){
                 row.querySelector('.char-number').textContent=index+1;
                 const marker=section.querySelector(`.marker[data-id="${row.dataset.id}"] .marker-number`);
                 if(marker) marker.textContent=index+1;
+                const option = placement?.querySelector(`option[value="${row.dataset.id}"]`);
+                if (option) option.textContent = `Nr. ${index + 1} · ${option.dataset.name}`;
                 const editor = document.getElementById(`measurement-${row.dataset.id}`)?.closest("details");
                 if(editor) editor.querySelector("summary").textContent = `Prüfmaß ${index + 1} bearbeiten`;
             });
@@ -149,11 +152,8 @@ document.addEventListener("DOMContentLoaded", function(){
     
     }
 
-    function showSavedMarker(wrapper, data){
-        const section = wrapper.closest(".qm-module");
-        const area = wrapper.closest(".qm-drawing-area");
+    function appendMarker(wrapper, data){
         const stage = wrapper.querySelector(".drawing-stage");
-        const drawingTop = area.getBoundingClientRect().top;
 
         const marker = document.createElement("div");
         marker.className = "marker";
@@ -167,6 +167,13 @@ document.addEventListener("DOMContentLoaded", function(){
         marker.querySelector(".marker-number").textContent = data.number;
         stage.appendChild(marker);
         initializeMarker(marker);
+    }
+
+    function showSavedMarker(wrapper, data){
+        const section = wrapper.closest(".qm-module");
+        const area = wrapper.closest(".qm-drawing-area");
+        const drawingTop = area.getBoundingClientRect().top;
+        appendMarker(wrapper, data);
 
         const row = section.querySelector(".qm-dimension-legacy tbody").insertRow();
         row.className = "characteristic-row";
@@ -541,6 +548,31 @@ document.addEventListener("DOMContentLoaded", function(){
                 )
             }
             
+            // Maßberichte: use the existing result, without adding another row or editor.
+            if (placement?.disabled) return;
+            if (placement?.value) {
+                const option = placement.selectedOptions[0];
+                placement.disabled = true;
+                qmFetch(markerUrl("place_existing_marker"), {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({id: option.value, x: coords.x, y: coords.y})
+                })
+                .then(response => response.json())
+                .then(data => {
+                    appendMarker(wrapper, data);
+                    placement.value = "";
+                    option.remove();
+                    const status = placement.closest("[data-placement-box]").querySelector("[role=status]");
+                    status.textContent = `Stempel Nr. ${data.number} gesetzt. ` + (placement.options.length > 1
+                        ? "Für den nächsten Stempel bitte ein Prüfmaß auswählen."
+                        : "Alle Prüfmaße sind zugeordnet.");
+                })
+                .catch(error => console.error(error))
+                .finally(() => { placement.disabled = false; });
+                return;
+            }
+
             if(autoOpen && autoOpen.checked){
 
                 document.getElementById("posX").value =

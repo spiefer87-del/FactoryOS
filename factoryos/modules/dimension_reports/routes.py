@@ -168,10 +168,33 @@ def update_metadata(report_id):
     return redirect(detail_url(report_id, "berichtsdaten"), code=303)
 
 
+def detach_markers(report):
+    # Only the placement belongs to the drawing. Keep each result and its number.
+    for point in report.points:
+        point.pos_x = point.pos_y = None
+        point.rotation = 0
+
+
+@bp.post("/<int:report_id>/drawing/remove")
+@login_required
+def remove_drawing(report_id):
+    if request.form.get("confirm_remove") != "yes":
+        abort(400, "Bitte das Entfernen der Zeichnung bestätigen.")
+    report = claim_report(report_id, request.form)
+    if not report.drawing_name:
+        abort(404)
+    detach_markers(report)
+    report.drawing = report.drawing_name = None
+    report.drawing_width = report.drawing_height = None
+    db.session.commit()
+    flash("Zeichnung entfernt. Alle Prüfmaße und Messwerte sind erhalten.", "success")
+    return redirect(detail_url(report_id, "masspruefung"), code=303)
+
+
 @bp.route("/<int:report_id>/drawing", methods=["GET", "POST"])
 @login_required
 def drawing(report_id):
-    if request.method == "GET":
+    if request.method in ("GET", "HEAD"):
         report = db.get_or_404(DimensionReport, report_id)
         if not report.drawing_name:
             abort(404)
@@ -181,15 +204,30 @@ def drawing(report_id):
         content, width, height = prepare_drawing(upload)
     except ValueError as error:
         flash(str(error), "danger")
-        return redirect(detail_url(report_id, "masspruefung"), code=303)
+        return redirect(detail_url(report_id), code=303)
     report = claim_report(report_id, request.form)
-    if any(point.pos_x is not None for point in report.points):
-        abort(409, "Die Zeichnung kann erst ersetzt werden, wenn keine Marker mehr darauf liegen.")
+    replacing = bool(report.drawing_name)
+    if replacing and request.form.get("drawing_action") != "replace":
+        abort(409, "Es ist bereits eine Zeichnung vorhanden. Bitte „Zeichnung ersetzen“ wählen.")
+    message = "Zeichnung ersetzt." if replacing else "Zeichnung hochgeladen."
+    if replacing and any(point.pos_x is not None for point in report.points):
+        if request.form.get("keep_markers") == "yes":
+            old_size = (report.drawing_width, report.drawing_height)
+            if old_size != (width, height):
+                db.session.rollback()
+                flash("Die Bildgröße stimmt nicht überein oder ist unbekannt. Die bisherige Zeichnung "
+                      "bleibt erhalten. Bitte ohne Übernahme der Stempelpositionen ersetzen.", "danger")
+                return redirect(detail_url(report_id), code=303)
+            message += " Bitte die übernommenen Stempelpositionen prüfen."
+        else:
+            detach_markers(report)
+            message += " Prüfmaße und Messwerte sind erhalten. Bitte die Stempel neu setzen."
     report.drawing = content
     report.drawing_width = width
     report.drawing_height = height
     report.drawing_name = upload.filename[:255]
     db.session.commit()
+    flash(message, "success")
     return redirect(detail_url(report_id, "masspruefung"), code=303)
 
 
@@ -248,7 +286,7 @@ def number(data, key, limit):
 
 MARKER_ENDPOINTS = {
     "add_point", "create_characteristic_with_marker", "update_characteristic_position",
-    "rotate_characteristic_marker", "delete_characteristic_marker",
+    "rotate_characteristic_marker", "delete_characteristic_marker", "place_existing_marker",
 }
 
 
@@ -284,16 +322,24 @@ def marker(report_id, operation):
             if not str(point_id).isascii() or not str(point_id).isdecimal() or len(str(point_id)) > 18:
                 abort(404)
             point = get_point(report_id, int(point_id))
-            if point.pos_x is None:
+            payload = {}
+            if operation == "place_existing_marker":
+                if not report.drawing_name:
+                    abort(404)
+                if point.pos_x is not None:
+                    abort(409, "Das Prüfmaß hat bereits einen Stempel.")
+                point.pos_x = number(data, "x", width)
+                point.pos_y = number(data, "y", height)
+                payload = dict(id=point.id, number=point.sort_order, pos_x=point.pos_x, pos_y=point.pos_y)
+            elif point.pos_x is None:
                 abort(404)
-            if operation == "delete_characteristic_marker":
+            elif operation == "delete_characteristic_marker":
                 remove_point(report, point)
             elif operation == "rotate_characteristic_marker":
                 point.rotation = number(data, "rotation", 360) % 360
             else:
                 point.pos_x = number(data, "x", width)
                 point.pos_y = number(data, "y", height)
-            payload = {}
     except ValueError as error:
         db.session.rollback()
         return jsonify(error=str(error)), 400

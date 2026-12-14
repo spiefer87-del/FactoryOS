@@ -2,3 +2,25 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
     gap: 12px;
 }
+
+.qm-plan .qm-drawing-action {
+    border: 1px solid #dbe2ec;
+    border-radius: 12px;
+    padding: 0 16px;
+    margin: 10px 0;
+}
+.qm-plan .qm-drawing-action summary {
+    color: #1d4ed8;
+    min-height: 44px;
+}
+.qm-plan .qm-drawing-remove summary { color: #991b1b; }
+.qm-plan .qm-drawing-action form { margin-bottom: 16px; }
+.qm-plan .qm-drawing-form {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+}
+.qm-plan .qm-drawing-form label,
+.qm-plan .qm-drawing-action button { max-width: 100%; white-space: normal; }
+.qm-plan [data-placement-box] small { display: block; margin-top: 8px; }

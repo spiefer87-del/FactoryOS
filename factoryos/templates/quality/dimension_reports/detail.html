@@ -32,18 +32,53 @@
 </section>
 <section class="qm-module" id="masspruefung">
     <h2>Maßprüfung</h2>
-    {% if editable and report.drawing_name %}
+    {% set marked = report.points | selectattr('pos_x', 'number') | list %}
+    {% set unmarked = report.points | selectattr('pos_x', 'none') | list %}
+    {% if report.drawing_name %}
+        <p class="qm-multiline"><strong>Aktuelle Zeichnung</strong> · {{ report.drawing_name }}</p>
+    {% endif %}
+    {% if editable %}
+        {% if report.drawing_name %}
+        <details class="qm-drawing-action" name="drawing-actions">
+            <summary>Zeichnung ersetzen</summary>
+            <p>Die neue Datei ersetzt die bisherige Zeichnung. Alle gespeicherten Prüfmaße und Messwerte bleiben erhalten. Die Stempel können Sie anschließend neu setzen.</p>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('dimension_reports.drawing', report_id=report.id) }}" class="qm-edit-form qm-drawing-form">
+            {{ fields.security() }}
+            <label>{{ 'Neue Zeichnung' if report.drawing_name else 'Zeichnung' }}
+                <input type="file" name="drawing" accept="application/pdf,image/jpeg,image/png,image/webp" required>
+            </label>
+            <small>PDF (erste Seite), JPEG, PNG oder WebP · bis 16 MB</small>
+            {% if report.drawing_name and report.drawing_width and report.drawing_height %}
+            <label><input type="checkbox" name="keep_markers" value="yes">
+                Stempelpositionen übernehmen (nur bei deckungsgleicher Zeichnung mit gleicher Bildgröße)
+            </label>
+            {% endif %}
+            <button type="submit" class="btn-primary" name="drawing_action" value="{{ 'replace' if report.drawing_name else 'upload' }}">{{ 'Zeichnung jetzt ersetzen' if report.drawing_name else 'Zeichnung hochladen' }}</button>
+        </form>
+        {% if report.drawing_name %}
+        </details>
+        <details class="qm-drawing-action qm-drawing-remove" name="drawing-actions">
+            <summary>Zeichnung entfernen</summary>
+            <form method="post" action="{{ url_for('dimension_reports.remove_drawing', report_id=report.id) }}">
+                {{ fields.security() }}
+                <p>Die Zeichnung und alle Stempelpositionen werden dauerhaft entfernt. Gespeicherte Prüfmaße und Messwerte bleiben im Bericht.</p>
+                <button type="submit" class="btn-danger" name="confirm_remove" value="yes">Zeichnung endgültig entfernen</button>
+            </form>
+        </details>
         {% set marker_create_url = url_for('dimension_reports.marker', report_id=report.id, operation='create_characteristic_with_marker') %}
         {% include 'quality/inspection_plan/components/marker_modal.html' %}
-    {% endif %}
-    {% set marked = report.points | selectattr('pos_x', 'number') | list %}
-    {% if editable and not marked %}
-    <form method="post" enctype="multipart/form-data" action="{{ url_for('dimension_reports.drawing', report_id=report.id) }}" class="qm-edit-form">
-        {{ fields.security() }}
-        <label>Zeichnung (PDF, JPEG, PNG oder WebP)<input type="file" name="drawing" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>
-        <button type="submit" class="btn-secondary">{{ 'Zeichnung ersetzen' if report.drawing_name else 'Zeichnung hochladen' }}</button>
-        {% if not report.drawing_name %}<small>Bei PDFs wird die erste Seite übernommen.</small>{% endif %}
-    </form>
+        {% if unmarked %}
+        <div class="qm-notice" data-placement-box>
+            <label for="report-placement">Stempel setzen</label>
+            <select id="report-placement">
+                <option value="">Neues Prüfmaß anlegen</option>
+                {% for point in unmarked %}<option value="{{ point.id }}" data-name="{{ point.name }}">Nr. {{ point.sort_order }} · {{ point.name }}</option>{% endfor %}
+            </select>
+            <small role="status">Für ein vorhandenes Prüfmaß die Nummer auswählen und in die Zeichnung klicken.</small>
+        </div>
+        {% endif %}
+        {% endif %}
     {% endif %}
     <div class="qm-dimension-legacy">
         <div class="qm-section">
@@ -80,5 +115,5 @@
         {% with point=none %}{% include 'quality/dimension_reports/measurement.html' %}{% endwith %}
     {% endif %}
 </section>
-<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261210-dimension-reports') }}"></script>
+<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261214-drawing-actions') }}"></script>
 {% endblock %}
