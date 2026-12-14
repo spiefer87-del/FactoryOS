@@ -133,3 +133,38 @@ def prepare_drawing(upload):
         return buffer.getvalue(), image.width, image.height
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise ValueError("Zeichnung nicht lesbar. Bitte ein PDF, JPEG, PNG oder WebP verwenden.") from error
+
+
+def transferred_markers(report, width, height):
+    """Map only placed results. The preview and the final write use the same coordinates."""
+    placed = [point for point in report.points if point.pos_x is not None]
+    if not placed:
+        return []
+    old_width, old_height = report.drawing_width, report.drawing_height
+    left = top = 0
+    if old_width and old_height:
+        # Allow rounding and minor differences between PDF renderers.
+        aspect = (width * old_height) / (height * old_width)
+        if abs(aspect - 1) > 0.02 or (width > height) != (old_width > old_height):
+            raise ValueError("Das Seitenformat hat sich geändert. Bitte die Stempel neu setzen.")
+    else:
+        # Legacy uploads were centered on a fixed white canvas. Reconstruct the
+        # exact thumbnail and integer offsets for a replacement with the same layout.
+        canvas_w, canvas_h = LEGACY_DRAWING_SIZE
+        old_width, old_height = resize_contain(Image.new("L", (width, height)), LEGACY_DRAWING_SIZE).size
+        left = (canvas_w - old_width) // 2
+        top = (canvas_h - old_height) // 2
+        with Image.open(BytesIO(report.drawing)) as old:
+            bounds = old.convert("L").point(lambda value: 255 if value < 220 else 0).getbbox()
+        if bounds and (bounds[0] < left - 3 or bounds[1] < top - 3 or
+                       bounds[2] > left + old_width + 3 or bounds[3] > top + old_height + 3):
+            raise ValueError("Die alte Zeichnung passt nicht in das neue Blattformat. Bitte die Stempel neu setzen.")
+
+    positions = []
+    for point in placed:
+        x = (point.pos_x - left) * width / old_width
+        y = (point.pos_y - top) * height / old_height
+        if not (0 <= x <= width and 0 <= y <= height):
+            raise ValueError(f"Stempel Nr. {point.sort_order} läge außerhalb der Zeichnung. Bitte die Stempel neu setzen.")
+        positions.append((point, x, y))
+    return positions

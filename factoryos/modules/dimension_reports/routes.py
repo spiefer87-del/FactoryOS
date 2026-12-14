@@ -17,7 +17,7 @@ from factoryos.modules.masterdata.tools.models import Tool
 from .models import DimensionReport, DimensionResult
 from .service import (
     LEGACY_DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, measurement_data,
-    prepare_drawing, read_readings, read_sample_count, result_status,
+    prepare_drawing, read_readings, read_sample_count, result_status, transferred_markers,
 )
 
 bp = Blueprint("dimension_reports", __name__, url_prefix="/quality/dimension-reports")
@@ -74,12 +74,17 @@ def catalogue():
     return dict(articles=articles, tools=tools)
 
 
-def claim_report(report_id, data):
+def submitted_revision(data):
     token = request.headers.get("X-QM-Revision") or data.get("revision_token")
     if not isinstance(token, str) or not token.isascii() or not token.isdecimal() or len(token) > 18:
         abort(409, "Der Maßbericht wurde zwischenzeitlich geändert. Bitte neu laden.")
+    return int(token)
+
+
+def claim_report(report_id, data):
+    token = submitted_revision(data)
     updated = db.session.execute(
-        update(DimensionReport).where(DimensionReport.id == report_id, DimensionReport.revision == int(token))
+        update(DimensionReport).where(DimensionReport.id == report_id, DimensionReport.revision == token)
         .values(revision=DimensionReport.revision + 1)
     )
     report = db.get_or_404(DimensionReport, report_id)
@@ -175,20 +180,62 @@ def detach_markers(report):
         point.rotation = 0
 
 
+def current_drawing(report_id):
+    report = db.get_or_404(DimensionReport, report_id)
+    if report.revision != submitted_revision(request.form):
+        abort(409, "Der Maßbericht wurde zwischenzeitlich geändert. Bitte neu laden.")
+    if not report.drawing_name:
+        abort(404)
+    return report
+
+
 @bp.post("/<int:report_id>/drawing/remove")
 @login_required
 def remove_drawing(report_id):
     if request.form.get("confirm_remove") != "yes":
         abort(400, "Bitte das Entfernen der Zeichnung bestätigen.")
+    scope = request.form.get("remove_scope", "drawing")
+    if scope not in ("drawing", "all"):
+        abort(400)
+    if scope == "all" and request.form.get("confirm_delete_all") != "yes":
+        report = current_drawing(report_id)
+        readings = sum(bool(value) for point in report.points for value in point.readings)
+        return render_template("quality/dimension_reports/confirm_remove.html", report=report,
+                               revision_token=report.revision, reading_count=readings)
+
     report = claim_report(report_id, request.form)
     if not report.drawing_name:
         abort(404)
-    detach_markers(report)
+    if scope == "all":
+        # delete-orphan removes results of this report in the same transaction.
+        report.points.clear()
+        message = "Zeichnung, Prüfmerkmale und Messwerte wurden entfernt."
+    else:
+        detach_markers(report)
+        message = "Zeichnung entfernt. Alle Prüfmerkmale und Messwerte sind erhalten."
     report.drawing = report.drawing_name = None
     report.drawing_width = report.drawing_height = None
     db.session.commit()
-    flash("Zeichnung entfernt. Alle Prüfmaße und Messwerte sind erhalten.", "success")
+    flash(message, "success")
     return redirect(detail_url(report_id, "masspruefung"), code=303)
+
+
+@bp.post("/<int:report_id>/drawing/preview")
+@login_required
+def preview_drawing(report_id):
+    from factoryos.modules.quality.inspection_plan.services.marker_service import render_qm_markers
+
+    report = current_drawing(report_id)
+    try:
+        content, width, height = prepare_drawing(request.files.get("drawing"))
+        positions = transferred_markers(report, width, height)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    stamps = [dict(x=x, y=y, number=point.sort_order, rotation=point.rotation)
+              for point, x, y in positions]
+    # Keep the preview at native resolution, including portrait drawings.
+    preview = render_qm_markers(BytesIO(content), stamps, (width + 0.5) / 11.811, (height + 0.5) / 11.811)
+    return send_file(preview, mimetype="image/png", conditional=False, max_age=0)
 
 
 @bp.route("/<int:report_id>/drawing", methods=["GET", "POST"])
@@ -212,12 +259,14 @@ def drawing(report_id):
     message = "Zeichnung ersetzt." if replacing else "Zeichnung hochgeladen."
     if replacing and any(point.pos_x is not None for point in report.points):
         if request.form.get("keep_markers") == "yes":
-            old_size = (report.drawing_width, report.drawing_height)
-            if old_size != (width, height):
+            try:
+                positions = transferred_markers(report, width, height)
+            except ValueError as error:
                 db.session.rollback()
-                flash("Die Bildgröße stimmt nicht überein oder ist unbekannt. Die bisherige Zeichnung "
-                      "bleibt erhalten. Bitte ohne Übernahme der Stempelpositionen ersetzen.", "danger")
+                flash(f"{error} Die bisherige Zeichnung bleibt erhalten.", "danger")
                 return redirect(detail_url(report_id), code=303)
+            for point, x, y in positions:
+                point.pos_x, point.pos_y = x, y
             message += " Bitte die übernommenen Stempelpositionen prüfen."
         else:
             detach_markers(report)

@@ -311,7 +311,7 @@ with app.app_context():
     point = db.session.get(DimensionResult, second["id"])
     assert point.sort_order == 1 and point.rotation == 15 and (point.pos_x, point.pos_y) == (400, 120)
 
-    # Replacing and removing drawings must never delete measurements or duplicate them.
+    # Replacing or removing just the drawing keeps all measurements.
     drawing_url = url + "/drawing"
     remove_url = drawing_url + "/remove"
     html = admin.get(url).text
@@ -328,12 +328,45 @@ with app.app_context():
     assert form(drawing_url, dict(drawing_action="replace", drawing=(BytesIO(b"invalid"), "broken.pdf"))).status_code == 303
     assert "nicht gelesen" in admin.get(url).text
     assert form(drawing_url, dict(drawing_action="replace", keep_markers="yes", drawing=(pdf_drawing(), "new.pdf"))).status_code == 303
-    assert "Bildgröße stimmt nicht" in admin.get(url).text
+    assert "Seitenformat hat sich geändert" in admin.get(url).text
     assert stored_revision() == revision and reader.get(drawing_url).data == image_response.data
     assert (point.pos_x, point.pos_y, point.rotation) == (400, 120, 15)
     assert form(drawing_url, dict(drawing_action="replace", keep_markers="yes", drawing=(png(), "revB.png"))).status_code == 303
     assert stored_revision() != revision and saved.drawing_name == "revB.png"
     assert (point.pos_x, point.pos_y, point.rotation) == (400, 120, 15)
+    # Preview is read-only. Same aspect ratio at different resolution scales stamps.
+    preview_url = drawing_url + "/preview"
+    original_revision = stored_revision()
+    assert reader.post(preview_url, data=dict(access_csrf=CSRF, revision_token=original_revision)).status_code == 403
+    assert admin.post(preview_url, data=dict(revision_token=original_revision)).status_code == 400
+    assert form(preview_url, dict(drawing=(png(), "stale.png"), revision_token=start)).status_code == 409
+    assert form(preview_url, dict(drawing=(pdf_drawing(), "wrong.pdf"))).status_code == 400
+    preview = form(preview_url, dict(drawing=(png((600, 425)), "klein.png")))
+    assert preview.status_code == 200 and preview.mimetype == "image/png"
+    assert preview.headers["Cache-Control"] == "private, no-store"
+    with Image.open(BytesIO(preview.data)) as rendered:
+        assert any(r > 140 and g < 80 and b < 80 for r, g, b in rendered.crop((170, 35, 230, 85)).getdata())
+    assert stored_revision() == original_revision and saved.drawing_name == "revB.png"
+    assert (point.pos_x, point.pos_y, point.rotation) == (400, 120, 15)
+    assert form(drawing_url, dict(drawing_action="replace", keep_markers="yes",
+                                  drawing=(png((600, 425)), "klein.png"))).status_code == 303
+    assert (point.pos_x, point.pos_y, point.rotation) == (200, 60, 15)
+    assert point.readings == complete and saved.points[1].pos_x is None
+    assert "Stempelpositionen übernehmen" in admin.get(url).text
+    assert "Stempelpositionen übernehmen" not in reader.get(url).text
+
+    # Legacy portrait page centered on 1600 x 1200, with no width/height metadata.
+    old_url = BASE + "/1"
+    assert 'name="keep_markers"' in admin.get(old_url).text
+    assert form(old_url + "/drawing/preview", dict(drawing=(png((880, 1600)), "revision.png")),
+                report_url=old_url).status_code == 200
+    assert legacy.drawing == unchanged
+    assert form(old_url + "/drawing", dict(drawing_action="replace", keep_markers="yes",
+                                          drawing=(png((880, 1600)), "revision.png")), report_url=old_url).status_code == 303
+    assert legacy.drawing_width == 880 and legacy.drawing_height == 1600
+    assert legacy.points[0].pos_x == 40 and round(legacy.points[0].pos_y, 3) == 1493.333
+    assert len(legacy.points[0].readings) == 6
+
     assert form(drawing_url, dict(drawing_action="replace", drawing=(pdf_drawing(), "hoch.pdf"))).status_code == 303
     assert saved.drawing_height > saved.drawing_width and saved.drawing_name == "hoch.pdf"
     assert (point.pos_x, point.pos_y, point.rotation) == (None, None, 0)
@@ -358,6 +391,30 @@ with app.app_context():
     marker("place_existing_marker", position)
     assert point.readings == complete and point.sort_order == 1 and len(saved.points) == 2
     assert len(PdfReader(BytesIO(admin.get(url + "/pdf").data)).pages) == 2
+
+    # Explicit bulk removal needs confirmation and applies only to the selected report.
+    remove_all = dict(confirm_remove="yes", remove_scope="all")
+    confirmed = dict(remove_all, confirm_delete_all="yes")
+    assert reader.post(remove_url, data=dict(confirmed, access_csrf=CSRF, revision_token=stored_revision())).status_code == 403
+    assert form(remove_url, dict(remove_all, remove_scope="invalid")).status_code == 400
+    before_delete = stored_revision()
+    confirmation = form(remove_url, remove_all)
+    assert confirmation.status_code == 200 and "Prüfmerkmale insgesamt · 2" in confirmation.text
+    assert "Erfasste Istwerte · 8" in confirmation.text and "Abbrechen" in confirmation.text
+    assert stored_revision() == before_delete and len(saved.points) == 2 and saved.drawing_name == "neu.png"
+    marker("rotate_characteristic_marker", dict(id=point.id, rotation=30))
+    assert form(remove_url, dict(confirmed, revision_token=before_delete)).status_code == 409
+    assert len(saved.points) == 2 and saved.drawing_name == "neu.png"
+    other_points = [(p.id, p.readings) for p in legacy.points]
+    assert form(remove_url, confirmed).status_code == 303
+    db.session.expire_all()
+    assert saved.drawing is None and saved.drawing_name is None and saved.points == []
+    assert saved.article_no == "ART-QS-1" and saved.sample_count == 7
+    assert DimensionResult.query.filter_by(report_id=report_id).count() == 0
+    assert [(p.id, p.readings) for p in legacy.points] == other_points
+    assert "Zeichnung hochladen" in admin.get(url).text
+    assert form(drawing_url, dict(drawing=(png(), "restart.png"))).status_code == 303
+    assert marker("add_point", dict(section_id=report_id, pos_x=300, pos_y=150)).get_json()["number"] == 1
 
     sample = SamplingOrder.query.first()
     assert sample is not None

@@ -20,7 +20,46 @@
     gap: 10px;
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
+    background: #f8fafc;
+    border: 1px solid #dbe2ec;
+    border-radius: 12px;
+    padding: 16px;
 }
 .qm-plan .qm-drawing-form label,
 .qm-plan .qm-drawing-action button { max-width: 100%; white-space: normal; }
 .qm-plan [data-placement-box] small { display: block; margin-top: 8px; }
+.qm-plan .qm-transfer label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1d4ed8;
+    font-size: 16px;
+    cursor: pointer;
+}
+.qm-plan .qm-transfer input[type=checkbox] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: #1d4ed8;
+}
+.qm-plan .qm-transfer small { display: block; margin: 6px 0 2px 30px; }
+.qm-plan .qm-file-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.qm-plan .qm-drawing-form [hidden] { display: none; }
+.qm-plan .qm-drawing-remove hr { margin: 18px 0; border: 0; border-top: 1px solid #dbe2ec; }
+.qm-plan #stamp-preview {
+    width: min(94vw, 1250px);
+    border: 0;
+    border-radius: 16px;
+    padding: 18px;
+    color: inherit;
+}
+.qm-plan #stamp-preview::backdrop { background: rgb(15 23 42 / 65%); }
+.qm-plan #stamp-preview h3, .qm-plan #stamp-preview form { margin: 0; }
+.qm-plan .qm-preview-scroll { overflow: auto; max-height: 65vh; }
+.qm-plan .qm-preview-scroll img { display: block; max-width: 100%; max-height: 65vh; margin: auto; }
+.qm-plan .qm-preview-scroll img.is-native { max-width: none; max-height: none; }
+.qm-plan .qm-confirm-removal .btn-danger { white-space: normal; }
+@media (max-width: 600px) {
+    .qm-plan .qm-confirm-removal > * { flex-basis: 100%; }
+}

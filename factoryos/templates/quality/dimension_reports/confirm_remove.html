@@ -1,0 +1,23 @@
+{% extends 'quality/dimension_reports/base.html' %}
+{% block report_content %}
+{% import 'quality/inspection_plan/components/fields.html' as fields with context %}
+<section class="qm-module">
+    <h2>Zeichnung und alle Prüfmerkmale löschen?</h2>
+    <p class="qm-multiline">Maßbericht #{{ report.id }} · {{ report.title }} · {{ report.article_no }} {{ report.article_name or '' }}</p>
+    <div class="qm-error-summary">
+        <strong class="qm-multiline">{{ report.drawing_name }}</strong>
+        <p>Mit der Zeichnung werden alle Prüfmerkmale gelöscht, auch manuell erfasste ohne Stempel.</p>
+        <p><strong>Prüfmerkmale insgesamt · {{ report.points|length }}<br>Erfasste Istwerte · {{ reading_count }}</strong></p>
+        Alle Stempel, Sollwerte, Toleranzen und Bemerkungen zu diesen Merkmalen gehen ebenfalls verloren.
+        Dieser Schritt lässt sich nicht rückgängig machen.
+    </div>
+    <p>Der Maßbericht selbst und seine Berichtsdaten bleiben erhalten.</p>
+    <form method="post" class="qm-top-actions qm-confirm-removal" action="{{ url_for('dimension_reports.remove_drawing', report_id=report.id) }}">
+        {{ fields.security() }}
+        <input type="hidden" name="confirm_remove" value="yes">
+        <input type="hidden" name="remove_scope" value="all">
+        <a class="btn-secondary" href="{{ url_for('dimension_reports.detail', report_id=report.id, _anchor='masspruefung') }}">Abbrechen</a>
+        <button class="btn-danger" name="confirm_delete_all" value="yes" type="submit">Zeichnung und Prüfmerkmale endgültig löschen</button>
+    </form>
+</section>
+{% endblock %}
