@@ -15,7 +15,10 @@ from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
 
 from .models import DimensionReport, DimensionResult
-from .service import DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, drawing_bytes, measurement_data, read_readings, read_sample_count, result_status
+from .service import (
+    LEGACY_DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, measurement_data,
+    prepare_drawing, read_readings, read_sample_count, result_status,
+)
 
 bp = Blueprint("dimension_reports", __name__, url_prefix="/quality/dimension-reports")
 METADATA = (
@@ -175,7 +178,7 @@ def drawing(report_id):
         return send_file(BytesIO(report.drawing), mimetype="image/jpeg", conditional=False, max_age=0)
     try:
         upload = request.files.get("drawing")
-        content = drawing_bytes(upload)
+        content, width, height = prepare_drawing(upload)
     except ValueError as error:
         flash(str(error), "danger")
         return redirect(detail_url(report_id, "masspruefung"), code=303)
@@ -183,6 +186,8 @@ def drawing(report_id):
     if any(point.pos_x is not None for point in report.points):
         abort(409, "Die Zeichnung kann erst ersetzt werden, wenn keine Marker mehr darauf liegen.")
     report.drawing = content
+    report.drawing_width = width
+    report.drawing_height = height
     report.drawing_name = upload.filename[:255]
     db.session.commit()
     return redirect(detail_url(report_id, "masspruefung"), code=303)
@@ -256,13 +261,15 @@ def marker(report_id, operation):
     if not isinstance(data, dict):
         abort(400)
     report = claim_report(report_id, data)
+    width = report.drawing_width or LEGACY_DRAWING_SIZE[0]
+    height = report.drawing_height or LEGACY_DRAWING_SIZE[1]
     try:
         if operation in ("add_point", "create_characteristic_with_marker"):
             if not report.drawing_name or str(data.get("section_id")) != str(report_id):
                 abort(404)
             values = measurement_data(data) if operation == "create_characteristic_with_marker" else {"name": "Neues Merkmal"}
-            values["pos_x"] = number(data, "pos_x", DRAWING_SIZE[0])
-            values["pos_y"] = number(data, "pos_y", DRAWING_SIZE[1])
+            values["pos_x"] = number(data, "pos_x", width)
+            values["pos_y"] = number(data, "pos_y", height)
             point = next_point(report, values)
             db.session.add(point)
             db.session.flush()
@@ -284,8 +291,8 @@ def marker(report_id, operation):
             elif operation == "rotate_characteristic_marker":
                 point.rotation = number(data, "rotation", 360) % 360
             else:
-                point.pos_x = number(data, "x", DRAWING_SIZE[0])
-                point.pos_y = number(data, "y", DRAWING_SIZE[1])
+                point.pos_x = number(data, "x", width)
+                point.pos_y = number(data, "y", height)
             payload = {}
     except ValueError as error:
         db.session.rollback()

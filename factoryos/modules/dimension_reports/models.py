@@ -22,6 +22,8 @@ class DimensionReport(db.Model):
 
     drawing = db.deferred(db.Column(db.LargeBinary))
     drawing_name = db.Column(db.String(255))
+    drawing_width = db.Column(db.Integer)
+    drawing_height = db.Column(db.Integer)
     points = db.relationship("DimensionResult", order_by="DimensionResult.sort_order",
                              cascade="all, delete-orphan")
 

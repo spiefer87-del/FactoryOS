@@ -1,14 +1,16 @@
 from io import BytesIO
+from math import ceil, floor
 import re
 from unicodedata import normalize
 
-from reportlab.lib.pagesizes import A4
+from PIL import Image, ImageChops
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import PageBreak, SimpleDocTemplate, Spacer, TableStyle
+from reportlab.platypus import BaseDocTemplate, Frame, Image as PdfImage, NextPageTemplate, PageBreak, PageTemplate, Spacer, TableStyle
 
 from factoryos.modules.quality.inspection_plan.services.marker_service import render_qm_markers
-from factoryos.modules.quality.inspection_plan.services.pdf_service import fit_image, paragraph, table
+from factoryos.modules.quality.inspection_plan.services.pdf_service import paragraph, table
 
 from .service import REASONS, result_status
 
@@ -54,13 +56,81 @@ def measurement_tables(report, styles):
         yield protocol
 
 
+def export_drawing(report):
+    """Provide the drawing image and marker coordinates in the same pixel space."""
+    drawing = BytesIO(report.drawing)
+    markers = [{"x": point.pos_x, "y": point.pos_y, "number": point.sort_order,
+                "rotation": point.rotation} for point in report.points if point.pos_x is not None]
+    with Image.open(drawing) as source:
+        width, height = source.size
+        if report.drawing_width and report.drawing_height:
+            drawing.seek(0)
+            return drawing, markers, width, height
+
+        # Older uploads were centered on a fixed white 1600 × 1200 canvas.
+        # Remove that padding for the export only and keep every existing stamp.
+        rgb = source.convert("RGB")
+        difference = ImageChops.invert(rgb).point(lambda value: 255 if value > 5 else 0)
+        bounds = difference.getbbox()
+        if bounds is None:
+            drawing.seek(0)
+            return drawing, markers, width, height
+        left, top, right, bottom = bounds
+        margin = 20
+        left -= margin
+        top -= margin
+        right += margin
+        bottom += margin
+        marker_margin = 42
+        for marker in markers:
+            left = min(left, floor(marker["x"]) - marker_margin)
+            top = min(top, floor(marker["y"]) - marker_margin)
+            right = max(right, ceil(marker["x"]) + marker_margin)
+            bottom = max(bottom, ceil(marker["y"]) + marker_margin)
+        left, top = max(left, 0), max(top, 0)
+        right, bottom = min(right, width), min(bottom, height)
+        cropped = BytesIO()
+        rgb.crop((left, top, right, bottom)).save(cropped, "PNG")
+        cropped.seek(0)
+    for marker in markers:
+        marker["x"] -= left
+        marker["y"] -= top
+    return cropped, markers, right - left, bottom - top
+
+
+def drawing_page(report):
+    drawing, markers, width, height = export_drawing(report)
+    page_width, page_height = landscape(A4) if width > height else A4
+    margin = 8 * mm
+    frame_width, frame_height = page_width - 2 * margin, page_height - 2 * margin
+    heading_space = 8 * mm
+    available_height = frame_height - heading_space
+    scale = min(frame_width / width, available_height / height)
+    image_width, image_height = width * scale, height * scale
+    stamped = render_qm_markers(drawing, markers, image_width / mm, image_height / mm)
+    image = PdfImage(stamped, width=image_width, height=image_height, hAlign="CENTER")
+
+    def label(canvas, document):
+        canvas.setFont("Helvetica", 9)
+        canvas.drawString(margin, page_height - margin - 10, f"Zeichnung mit Messstempeln · Maßbericht {report.id}")
+
+    frame = Frame(margin, margin, frame_width, frame_height,
+                  leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
+    template = PageTemplate(id="drawing", frames=[frame], pagesize=(page_width, page_height), onPage=label)
+    # Vertically center the drawing within the sheet below the label.
+    offset = heading_space + (available_height - image_height) / 2
+    return template, [NextPageTemplate("drawing"), PageBreak(), Spacer(1, offset), image]
+
+
 def report_pdf(report):
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="Small", fontSize=9, leading=12))
     styles.add(ParagraphStyle(name="ProtocolCell", parent=styles["Small"], fontSize=8.5, leading=11))
     output = BytesIO()
-    document = SimpleDocTemplate(output, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
-                                 topMargin=16 * mm, bottomMargin=16 * mm, title=f"Maßbericht {report.id}")
+    document = BaseDocTemplate(output, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
+                               topMargin=16 * mm, bottomMargin=16 * mm, title=f"Maßbericht {report.id}")
+    protocol_frame = Frame(document.leftMargin, document.bottomMargin, document.width, document.height)
+    document.addPageTemplates(PageTemplate(id="protocol", frames=[protocol_frame], pagesize=A4))
     body = [
         paragraph(f"Maßbericht {report.id}: {report.title}", styles["Title"]),
         table([
@@ -88,14 +158,9 @@ def report_pdf(report):
     else:
         body.append(paragraph("Noch keine Messmerkmale erfasst.", styles["Normal"]))
     if report.drawing_name:
-        markers = [point for point in report.points if point.pos_x is not None]
-        body.extend([
-            PageBreak(),
-            paragraph("Zeichnung mit Messstempeln", styles["Heading2"]),
-            paragraph(f"Maßbericht {report.id} · {report.article_no or report.title}", styles["Normal"]),
-            Spacer(1, 10),
-            fit_image(render_qm_markers(BytesIO(report.drawing), markers, 170, 135)),
-        ])
+        template, drawing_content = drawing_page(report)
+        document.addPageTemplates(template)
+        body.extend(drawing_content)
     document.build(body)
     output.seek(0)
     return output

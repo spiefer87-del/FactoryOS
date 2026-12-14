@@ -6,8 +6,10 @@ from pathlib import Path
 import runpy
 from unittest.mock import patch
 
-from PIL import Image
-from pypdf import PdfReader
+from PIL import Image, ImageDraw
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ContentStream
+from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy import inspect
 
@@ -19,6 +21,7 @@ from factoryos.models.user import User
 from factoryos.modules.admin.permissions.models import Permission
 from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.dimension_reports.models import DimensionReport, DimensionResult
+from factoryos.modules.dimension_reports.pdf import export_drawing
 from factoryos.modules.sampling.models import SamplingOrder
 from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
@@ -40,22 +43,42 @@ def client_for(user):
     return client
 
 
-def png():
+def png(size=(1200, 850)):
     buffer = BytesIO()
-    Image.new("RGB", (380, 240), "#ddd").save(buffer, "PNG")
+    image = Image.new("RGB", size, "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((50, 50, size[0] - 50, size[1] - 50), outline="#273948", width=4)
+    draw.rectangle((90, 90, size[0] - 90, size[1] - 90), outline="#89939e", width=2)
+    draw.ellipse((250, 170, 390, 310), outline="#273948", width=4)
+    image.save(buffer, "PNG")
     buffer.seek(0)
     return buffer
 
 
-def pdf_drawing(password=None):
+def pdf_drawing(password=None, rotated=False):
     buffer = BytesIO()
-    pdf = Canvas(buffer, encrypt=password)
+    pdf = Canvas(buffer, pagesize=A4, encrypt=password)
+    pdf.rect(40, 50, 500, 720, stroke=1)
     pdf.drawString(60, 700, "Synthetic test drawing")
     pdf.showPage()
     pdf.drawString(60, 700, "Second page")
     pdf.save()
     buffer.seek(0)
+    if rotated:
+        first_page = PdfReader(buffer).pages[0]
+        writer = PdfWriter()
+        writer.add_page(first_page.rotate(90))
+        buffer = BytesIO()
+        writer.write(buffer)
+        buffer.seek(0)
     return buffer
+
+
+def page_images(page, reader):
+    stream = ContentStream(page.get_contents(), reader)
+    return [operands for index, (unused, operator) in enumerate(stream.operations)
+            if operator == b"Do" and index > 0
+            for operands, setup in [stream.operations[index - 1]] if setup == b"cm"]
 
 
 with app.app_context():
@@ -87,6 +110,8 @@ with app.app_context():
     with db.engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN article_name")
         connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN sample_count")
+        connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN drawing_width")
+        connection.exec_driver_sql("ALTER TABLE qm_dimension_reports DROP COLUMN drawing_height")
         connection.exec_driver_sql("""
             INSERT INTO qm_dimension_reports (title, reason, reference, article_no, tool_no,
                 measured_on, created_at, created_by_id, revision)
@@ -103,6 +128,7 @@ with app.app_context():
     run_upgrade()
     legacy = db.session.get(DimensionReport, 1)
     assert legacy.article_name is None and legacy.sample_count == 6
+    assert legacy.drawing_width is None and legacy.drawing_height is None
     assert legacy.points[0].readings == ["10", "9", "10", "11", "10", "9"]
     admin = client_for(user)
     reader_role = Role(name="dimension-reader", active=True)
@@ -171,7 +197,9 @@ with app.app_context():
     assert form(url + "/drawing", {"drawing": (png(), "test.png")}).status_code == 303
     image_response = reader.get(url + "/drawing")
     assert image_response.status_code == 200 and image_response.headers["Cache-Control"] == "private, no-store"
-    assert Image.open(BytesIO(image_response.data)).size == (1600, 1200)
+    assert Image.open(BytesIO(image_response.data)).size == (1200, 850)
+    saved = db.session.get(DimensionReport, report_id)
+    assert (saved.drawing_width, saved.drawing_height) == (1200, 850)
     assert outsider.get(url + "/drawing").status_code == 403
     with patch.dict(os.environ, {"PATH": ""}):
         wrapped = BytesIO(b"\xef\xbb\xbf\n" + pdf_drawing().getvalue())
@@ -187,6 +215,8 @@ with app.app_context():
     assert form(url + "/metadata", {**META, "reference": "M-0815-2"}).status_code == 303
 
     start = stored_revision()
+    marker("add_point", {"section_id": report_id, "pos_x": 1201, "pos_y": 100}, expected=400)
+    marker("add_point", {"section_id": report_id, "pos_x": 100, "pos_y": 851}, expected=400)
     marker("add_point", {"section_id": report_id, "pos_x": "nan", "pos_y": 100}, expected=400)
     assert stored_revision() == start
     first = marker("add_point", {"section_id": report_id, "pos_x": 80, "pos_y": 100}).get_json()
@@ -221,11 +251,39 @@ with app.app_context():
     assert "n. i. O." in reader.get(url).text
     pdf_response = admin.get(url + "/pdf")
     assert f"Massbericht-ART-QS-1-Deckel-QS-{report_id}.pdf" in pdf_response.headers["Content-Disposition"]
-    pages = PdfReader(BytesIO(pdf_response.data)).pages
+    landscape_pdf = PdfReader(BytesIO(pdf_response.data))
+    pages = landscape_pdf.pages
     assert len(pages) == 2 and "Messprotokoll" in pages[0].extract_text() and not pages[0].images
     assert "Teil 7" in pages[0].extract_text() and "10,2" in pages[0].extract_text()
     assert "Zeichnung mit Messstempeln" in pages[1].extract_text() and len(pages[1].images) == 1
     assert "Messprotokoll" not in pages[1].extract_text()
+    assert pages[0].mediabox.width < pages[0].mediabox.height
+    assert pages[1].mediabox.width > pages[1].mediabox.height
+    assert page_images(pages[1], landscape_pdf)[0][0] > pages[1].mediabox.width * 0.85
+
+    portrait_pdf = admin.get(other + "/pdf")
+    portrait = PdfReader(BytesIO(portrait_pdf.data))
+    assert len(portrait.pages) == 2 and portrait.pages[-1].mediabox.height > portrait.pages[-1].mediabox.width
+    assert page_images(portrait.pages[-1], portrait)[0][3] > portrait.pages[-1].mediabox.height * 0.85
+    assert form(other + "/drawing", {"drawing": (pdf_drawing(rotated=True), "rotated.pdf")}, report_url=other).status_code == 303
+    rotated = PdfReader(BytesIO(admin.get(other + "/pdf").data))
+    assert rotated.pages[-1].mediabox.width > rotated.pages[-1].mediabox.height
+
+    # Legacy report keeps its original canvas and marker coordinates after export.
+    legacy = db.session.get(DimensionReport, 1)
+    legacy_canvas = Image.new("RGB", (1600, 1200), "white")
+    ImageDraw.Draw(legacy_canvas).rectangle((490, 60, 1110, 1140), outline="black", width=5)
+    buffer = BytesIO()
+    legacy_canvas.save(buffer, "JPEG")
+    legacy.drawing, legacy.drawing_name = buffer.getvalue(), "old.jpg"
+    legacy.points[0].pos_x, legacy.points[0].pos_y = 500, 1120
+    db.session.commit()
+    unchanged = legacy.drawing
+    _, marks, cropped_width, cropped_height = export_drawing(legacy)
+    assert cropped_width < cropped_height and marks[0]["x"] < 100 and marks[0]["y"] > 1000
+    old_pdf = PdfReader(BytesIO(admin.get(BASE + "/1/pdf").data))
+    assert old_pdf.pages[-1].mediabox.height > old_pdf.pages[-1].mediabox.width
+    assert legacy.drawing == unchanged and (legacy.points[0].pos_x, legacy.points[0].pos_y) == (500, 1120)
 
     plain_report = create(article_id=str(other_article.id), sample_count="8")
     assert form(plain_report + "/measurement", {**POINT, "sample_reading": ["10"] * 8}, report_url=plain_report).status_code == 303
@@ -239,6 +297,7 @@ with app.app_context():
     if fixture_dir:
         folder = Path(fixture_dir)
         folder.joinpath("measurement-seven-parts.pdf").write_bytes(pdf_response.data)
+        folder.joinpath("portrait-report.pdf").write_bytes(portrait_pdf.data)
         folder.joinpath("new-report.html").write_text(create_html, encoding="utf-8")
         folder.joinpath("report.html").write_text(admin.get(url).text, encoding="utf-8")
         folder.joinpath("drawing.jpg").write_bytes(image_response.data)

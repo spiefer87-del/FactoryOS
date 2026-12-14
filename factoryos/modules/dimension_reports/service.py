@@ -8,7 +8,7 @@ import shutil
 from pdf2image import convert_from_bytes, exceptions as pdf_errors
 from PIL import Image, UnidentifiedImageError
 
-from factoryos.core.image_engine import normalize_image, resize_contain, resize_canvas
+from factoryos.core.image_engine import normalize_image, resize_contain
 
 REASONS = {
     "sampling": "Musterung",
@@ -21,7 +21,8 @@ MEASUREMENT_FIELDS = (
     ("tolerance_minus", "Toleranz minus", 50), ("tolerance_plus", "Toleranz plus", 50),
     ("unit", "Einheit", 20),
 )
-DRAWING_SIZE = (1600, 1200)
+LEGACY_DRAWING_SIZE = (1600, 1200)
+MAX_DRAWING_SIDE = 1600
 MAX_DRAWING_BYTES = 16 * 1024 * 1024
 MAX_SAMPLES = 30
 
@@ -90,7 +91,7 @@ def pdf_renderer_path():
 
 def render_pdf_drawing(raw):
     renderer_path = pdf_renderer_path()
-    options = dict(first_page=1, last_page=1, size=DRAWING_SIZE[0], timeout=20,
+    options = dict(first_page=1, last_page=1, size=MAX_DRAWING_SIDE, timeout=20,
                    poppler_path=renderer_path)
     try:
         # PNG avoids relying on the raw PPM transport used by pdf2image by default.
@@ -113,7 +114,7 @@ def render_pdf_drawing(raw):
     return images[0]
 
 
-def drawing_bytes(upload):
+def prepare_drawing(upload):
     if upload is None or not upload.filename:
         raise ValueError("Bitte eine Zeichnung auswählen.")
     raw = upload.stream.read(MAX_DRAWING_BYTES + 1)
@@ -126,9 +127,9 @@ def drawing_bytes(upload):
             image = Image.open(BytesIO(raw), formats=("JPEG", "PNG", "WEBP"))
             if image.width * image.height > 24_000_000:
                 raise ValueError("Das Bild darf bis zu 24 Megapixel groß sein.")
-        image = resize_canvas(resize_contain(normalize_image(image), DRAWING_SIZE), DRAWING_SIZE)
+        image = resize_contain(normalize_image(image), (MAX_DRAWING_SIDE, MAX_DRAWING_SIDE))
         buffer = BytesIO()
         image.save(buffer, "JPEG", quality=90, optimize=True)
-        return buffer.getvalue()
+        return buffer.getvalue(), image.width, image.height
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise ValueError("Zeichnung nicht lesbar. Bitte ein PDF, JPEG, PNG oder WebP verwenden.") from error

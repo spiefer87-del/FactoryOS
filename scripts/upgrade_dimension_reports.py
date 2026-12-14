@@ -25,7 +25,7 @@ def run_upgrade(check_only=False):
         if inspector.has_table(table.name):
             existing = {column["name"] for column in inspector.get_columns(table.name)}
             missing = set(table.c.keys()) - existing
-            if table is DimensionReport.__table__ and missing <= {"article_name", "sample_count"}:
+            if table is DimensionReport.__table__ and missing <= {"article_name", "sample_count", "drawing_width", "drawing_height"}:
                 report_columns_to_add = missing
             elif missing:
                 raise RuntimeError(f"Unvollständige Tabelle: {table.name}")
@@ -35,6 +35,9 @@ def run_upgrade(check_only=False):
             db.metadata.create_all(connection, tables=tables)
             if "article_name" in report_columns_to_add:
                 connection.exec_driver_sql("ALTER TABLE qm_dimension_reports ADD COLUMN article_name VARCHAR(200)")
+            for column in ("drawing_width", "drawing_height"):
+                if column in report_columns_to_add:
+                    connection.exec_driver_sql(f"ALTER TABLE qm_dimension_reports ADD COLUMN {column} INTEGER")
             if "sample_count" in report_columns_to_add:
                 connection.exec_driver_sql(
                     "ALTER TABLE qm_dimension_reports ADD COLUMN sample_count INTEGER NOT NULL "
