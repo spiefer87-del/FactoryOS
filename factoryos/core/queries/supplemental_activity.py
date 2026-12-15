@@ -53,6 +53,28 @@ def supplemental_activity(entity_type, count, inspector, actor=None):
             logs.append(SimpleNamespace(id=row.id,entity_type='qm_plan',entity_id=row.plan_id,entity_name=name,
                 action='update',category='qm_plan',changes={'message':row.message},user=row.user,
                 created_at=row.created_at,source='qm_journal'))
+    if has_permission(current_user, 'quality.view') and inspector.has_table('qm_dimension_reports'):
+        from factoryos.modules.dimension_reports.models import DimensionReport as Report
+        available.append('dimension_report')
+        # Legacy reports have an author and creation time, but no edit journal.
+        # Match both keys because SQLite can reuse IDs after a report is deleted.
+        query = (db.session.query(Report.id, Report.title, Report.article_no, Report.tool_no,
+                                  Report.created_at, Report.created_by_id, User)
+                 .select_from(Report)
+                 .outerjoin(User, User.id == Report.created_by_id)
+                 .outerjoin(ChangeLog, db.and_(ChangeLog.entity_type == 'dimension_report',
+                                               ChangeLog.action == 'create',
+                                               ChangeLog.entity_id == Report.id,
+                                               ChangeLog.created_at == Report.created_at))
+                 .filter(ChangeLog.id.is_(None))
+                 .order_by(Report.created_at.desc(), Report.id.desc()))
+        for row in take(query, 'dimension_report', Report.created_by_id):
+            logs.append(SimpleNamespace(
+                id=row.id, entity_type='dimension_report', entity_id=row.id,
+                entity_name=f'#{row.id} · {row.title}', action='legacy_create', category='quality',
+                changes={'article_no': row.article_no, 'tool_no': row.tool_no,
+                         'message': 'Aus den vorhandenen Berichtsdaten. Frühere Änderungen wurden nicht erfasst.'},
+                user=row.User, created_at=row.created_at, source='dimension_report_history'))
     if has_permission(current_user,'inventory.view') and all(inspector.has_table(name) for name in ('warehouse_events','warehouse_lots','warehouse_lines','warehouse_locations')):
         available.append('inventory')
         from factoryos.modules.inventory.models import WarehouseEvent as Event,WarehouseLot as Lot,WarehouseLocation as Location

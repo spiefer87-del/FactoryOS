@@ -14,6 +14,7 @@ from factoryos.extensions import db
 from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
 
+from . import activity
 from .models import DimensionReport, DimensionResult
 from .service import (
     LEGACY_DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, measurement_data,
@@ -140,6 +141,8 @@ def create():
             error = str(exc)
         else:
             db.session.add(report)
+            db.session.flush()
+            activity.created(report)
             db.session.commit()
             return redirect(detail_url(report.id), code=303)
     return render_template("quality/dimension_reports/new.html", values=values, reasons=REASONS,
@@ -167,6 +170,7 @@ def delete_report(report_id):
     # A new report may reuse the ID of a deleted SQLite row.
     if request.form.get("created_at") != report.created_at.isoformat():
         abort(409, "Dieser Maßbericht wurde zwischenzeitlich ersetzt.")
+    activity.removed(report, "delete")
     db.session.delete(report)
     db.session.commit()
     current_app.logger.info("Maßbericht %s gelöscht durch Benutzer %s", report_id, current_user.id)
@@ -188,8 +192,10 @@ def update_metadata(report_id):
         db.session.rollback()
         return fields_view(report, metadata_values=request.form,
                            metadata_error=str(error)), 400
+    before = activity.report_fields(report)
     for key, value in values.items():
         setattr(report, key, value)
+    activity.metadata_edited(report, before)
     db.session.commit()
     flash("Berichtsdaten gespeichert.", "success")
     return redirect(detail_url(report_id, "berichtsdaten"), code=303)
@@ -228,6 +234,7 @@ def remove_drawing(report_id):
     report = claim_report(report_id, request.form)
     if not report.drawing_name:
         abort(404)
+    activity.removed(report, "drawing_clear" if scope == "all" else "drawing_remove")
     if scope == "all":
         # delete-orphan removes results of this report in the same transaction.
         report.points.clear()
@@ -281,12 +288,15 @@ def drawing(report_id):
     except ValueError as error:
         return drawing_error(report_id, str(error))
     report = claim_report(report_id, request.form)
-    replacing = bool(report.drawing_name)
+    previous = report.drawing_name
+    replacing = bool(previous)
     if replacing and request.form.get("drawing_action") != "replace":
         abort(409, "Es ist bereits eine Zeichnung vorhanden. Bitte „Zeichnung ersetzen“ wählen.")
     message = "Zeichnung ersetzt." if replacing else "Zeichnung hochgeladen."
-    if replacing and any(point.pos_x is not None for point in report.points):
-        if request.form.get("keep_markers") == "yes":
+    stamp_count = sum(point.pos_x is not None for point in report.points) if replacing else 0
+    keep = request.form.get("keep_markers") == "yes"
+    if stamp_count:
+        if keep:
             try:
                 positions = transferred_markers(report, width, height)
             except ValueError as error:
@@ -303,6 +313,7 @@ def drawing(report_id):
     report.drawing_height = height
     # The browser may have rendered the first PDF page to a smaller image.
     report.drawing_name = (request.form.get("original_name", "").strip() or upload.filename)[:255]
+    activity.drawing_saved(report, previous, stamp_count, keep)
     db.session.commit()
     flash(message, "success")
     if request.accept_mimetypes.best == "application/json":
@@ -327,12 +338,14 @@ def save_measurement(report_id, point_id):
         db.session.rollback()
         return fields_view(report, measurement_error=str(error),
                            submitted=request.form, open_id=point_id), 400
+    before = activity.point_fields(point) if point is not None else None
     if point is None:
         point = next_point(report, values)
         db.session.add(point)
     else:
         for key, value in values.items():
             setattr(point, key, value)
+    activity.measurement_saved(report, point, before)
     db.session.commit()
     return redirect(detail_url(report_id, f"measurement-{point.id}"), code=303)
 
@@ -342,6 +355,7 @@ def save_measurement(report_id, point_id):
 def remove_measurement(report_id, point_id):
     report = claim_report(report_id, request.form)
     point = get_point(report_id, point_id)
+    activity.point_event(report, point, "measurement_remove")
     remove_point(report, point)
     db.session.commit()
     return redirect(detail_url(report_id, "messwerte"), code=303)
@@ -390,6 +404,7 @@ def marker(report_id, operation):
             point = next_point(report, values)
             db.session.add(point)
             db.session.flush()
+            activity.measurement_saved(report, point, stamped=True)
             payload = {key: getattr(point, key) for key in ("id", "name", "target_value", "tolerance_minus",
                                                             "tolerance_plus", "unit", "pos_x", "pos_y")}
             payload.update(number=point.sort_order, section_id=report_id,
@@ -409,16 +424,26 @@ def marker(report_id, operation):
                     abort(409, "Das Prüfmaß hat bereits einen Stempel.")
                 point.pos_x = number(data, "x", width)
                 point.pos_y = number(data, "y", height)
+                activity.point_event(report, point, "stamp_place")
                 payload = dict(id=point.id, number=point.sort_order, pos_x=point.pos_x, pos_y=point.pos_y)
             elif point.pos_x is None:
                 abort(404)
             elif operation == "delete_characteristic_marker":
+                activity.point_event(report, point, "stamp_delete")
                 remove_point(report, point)
             elif operation == "rotate_characteristic_marker":
+                previous = point.rotation
                 point.rotation = number(data, "rotation", 360) % 360
+                if point.rotation != previous:
+                    activity.point_event(report, point, "stamp_rotate", {
+                        "stamp_angle": {"old": f"{previous:g}°", "new": f"{point.rotation:g}°"}
+                    })
             else:
+                previous = (point.pos_x, point.pos_y)
                 point.pos_x = number(data, "x", width)
                 point.pos_y = number(data, "y", height)
+                if (point.pos_x, point.pos_y) != previous:
+                    activity.point_event(report, point, "stamp_move")
     except ValueError as error:
         db.session.rollback()
         return jsonify(error=str(error)), 400
@@ -440,8 +465,14 @@ def pdf(report_id):
     if not article_name and report.article_no:
         article_name = db.session.scalar(select(Article.article_name).where(Article.article_no == report.article_no))
     document = drawing_pdf(report) if drawing_only else report_pdf(report)
-    return send_file(document, mimetype="application/pdf", download_name=report_filename(report, article_name, drawing_only),
-                     as_attachment=True, max_age=0)
+    response = send_file(document, mimetype="application/pdf",
+                         download_name=report_filename(report, article_name, drawing_only),
+                         as_attachment=True, max_age=0)
+    if request.method == "GET" and response.status_code == 200:
+        activity.record(report, "drawing_export" if drawing_only else "report_export",
+                        {"drawing_name": report.drawing_name} if drawing_only else {"sample_count": report.sample_count})
+        db.session.commit()
+    return response
 
 
 @bp.after_request

@@ -14,8 +14,29 @@ FIELD_LABELS.update({key: value[0] for key, value in NUMBER_FIELDS.items()})
 FIELD_LABELS.update(dict(zip(KEYS,HEADERS)))
 ENTITY_LABELS = {'article':'Artikel','tool':'Werkzeug','machine':'Maschine','material':'Material',
     'order':'Auftrag','sampling':'Musterung','project':'Projekt','customer':'Kunde',
-    'user':'Benutzer','role':'Rolle','gauge':'Messmittel','qm_plan':'Prüfplan',
+    'user':'Benutzer','role':'Rolle','gauge':'Messmittel','qm_plan':'Prüfplan','dimension_report':'Maßbericht',
     'inventory':'Lagerjournal','calendar':'Produktionskalender'}
+REPORT_ACTIONS = {
+    'create': 'Maßbericht angelegt', 'legacy_create': 'Maßbericht angelegt (Altbestand)',
+    'update': 'Berichtsdaten geändert', 'delete': 'Maßbericht gelöscht',
+    'drawing_upload': 'Zeichnung hochgeladen', 'drawing_replace': 'Zeichnung ersetzt',
+    'drawing_remove': 'Zeichnung entfernt', 'drawing_clear': 'Zeichnung und Prüfmerkmale gelöscht',
+    'measurement_add': 'Prüfmerkmal angelegt', 'measurement_update': 'Prüfmerkmal geändert',
+    'measurement_remove': 'Prüfmerkmal gelöscht', 'readings_update': 'Istwerte geändert',
+    'stamp_create': 'Prüfmerkmal mit Stempel angelegt', 'stamp_place': 'Stempel gesetzt',
+    'stamp_move': 'Stempel verschoben', 'stamp_rotate': 'Stempel gedreht',
+    'stamp_delete': 'Stempel und Prüfmerkmal gelöscht',
+    'report_export': 'Maßbericht als PDF exportiert', 'drawing_export': 'Zeichnung als PDF exportiert',
+}
+REPORT_FIELDS = {
+    'report_reason': 'Anlass', 'report_reference': 'Referenz', 'report_date': 'Messdatum',
+    'sample_count': 'Stichprobengröße', 'drawing_name': 'Zeichnung', 'report_point': 'Prüfmerkmal',
+    'characteristic': 'Merkmal', 'nominal': 'Sollwert', 'tolerance_minus': 'Toleranz minus',
+    'tolerance_plus': 'Toleranz plus', 'stamp_angle': 'Drehung', 'stamps_kept': 'Stempel übernommen',
+    'stamps_reset': 'Stempel zurückgesetzt', 'measurements_kept': 'Prüfmerkmale beibehalten',
+    'characteristic_count': 'Gelöschte Prüfmerkmale', 'reading_count': 'Gelöschte Istwerte',
+    **{f'reading_{i}': f'Istwert Teil {i}' for i in range(1, 31)},
+}
 ACTION_LABELS = {
     'spare_part_create':'Ersatzteil hinzugefügt','spare_part_update':'Ersatzteil geändert',
     'spare_part_archive':'Ersatzteil archiviert','spare_part_restore':'Ersatzteil reaktiviert','create':'Angelegt','update':'Geändert','delete':'Gelöscht','import':'Importiert',
@@ -167,7 +188,7 @@ def present_change_logs(logs):
 
         def walk(field, value, path='', old=MISSING):
             if hidden_field(field) or field in META:return
-            name=label(field)
+            name = REPORT_FIELDS.get(field, label(field)) if log.entity_type == "dimension_report" else label(field)
             path=f'{path} · {name}' if path else name
             if field in ('photos','images') and (isinstance(value,(list,tuple)) or isinstance(old,(list,tuple))):
                 add(path,len(value) if isinstance(value,(list,tuple)) else MISSING,len(old) if isinstance(old,(list,tuple)) else old,field);return
@@ -228,6 +249,7 @@ def present_change_logs(logs):
         elif category=='tool_mount':title='Werkzeugbestand an Maschine geändert'
         elif category=='setup_report':title='Einstellbericht geändert'
         elif category=='order_completion':title='Auftrag abgeschlossen'
+        elif log.entity_type == 'dimension_report':title = REPORT_ACTIONS.get(action, title)
         elif category=='qm_plan':title='Prüfplan: '+title
         elif category=='warehouse':title=getattr(log,'action_label',title)
         if not lines:lines=[dict(label='Hinweis',value='Keine weiteren inhaltlichen Änderungen protokolliert.',changed=False)]
