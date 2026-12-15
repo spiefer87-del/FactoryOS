@@ -3,13 +3,13 @@ from io import BytesIO
 from math import isfinite
 from zoneinfo import ZoneInfo
 
-from flask import abort, Blueprint, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import abort, Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
 from factoryos.core.access_control import valid_csrf
-from factoryos.core.auth import has_permission
+from factoryos.core.auth import has_permission, permission_required
 from factoryos.extensions import db
 from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
@@ -152,6 +152,28 @@ def detail(report_id):
     return fields_view(db.get_or_404(DimensionReport, report_id))
 
 
+@bp.route("/<int:report_id>/delete", methods=["GET", "POST"])
+@login_required
+@permission_required("quality.delete")
+def delete_report(report_id):
+    if request.method != "POST":
+        report = db.get_or_404(DimensionReport, report_id)
+        return render_template("quality/dimension_reports/delete.html", report=report,
+                               revision_token=report.revision,
+                               reading_count=sum(bool(v) for p in report.points for v in p.readings))
+    if request.form.get("confirm_delete_report") != "yes":
+        abort(400, "Bitte das Löschen des Maßberichts bestätigen.")
+    report = claim_report(report_id, request.form)
+    # A new report may reuse the ID of a deleted SQLite row.
+    if request.form.get("created_at") != report.created_at.isoformat():
+        abort(409, "Dieser Maßbericht wurde zwischenzeitlich ersetzt.")
+    db.session.delete(report)
+    db.session.commit()
+    current_app.logger.info("Maßbericht %s gelöscht durch Benutzer %s", report_id, current_user.id)
+    flash(f"Maßbericht #{report_id} wurde gelöscht.", "success")
+    return redirect(url_for("dimension_reports.overview"), code=303)
+
+
 @bp.post("/<int:report_id>/metadata")
 @login_required
 def update_metadata(report_id):
@@ -238,6 +260,13 @@ def preview_drawing(report_id):
     return send_file(preview, mimetype="image/png", conditional=False, max_age=0)
 
 
+def drawing_error(report_id, message):
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(error=message), 400
+    flash(message, "danger")
+    return redirect(detail_url(report_id), code=303)
+
+
 @bp.route("/<int:report_id>/drawing", methods=["GET", "POST"])
 @login_required
 def drawing(report_id):
@@ -250,8 +279,7 @@ def drawing(report_id):
         upload = request.files.get("drawing")
         content, width, height = prepare_drawing(upload)
     except ValueError as error:
-        flash(str(error), "danger")
-        return redirect(detail_url(report_id), code=303)
+        return drawing_error(report_id, str(error))
     report = claim_report(report_id, request.form)
     replacing = bool(report.drawing_name)
     if replacing and request.form.get("drawing_action") != "replace":
@@ -263,8 +291,7 @@ def drawing(report_id):
                 positions = transferred_markers(report, width, height)
             except ValueError as error:
                 db.session.rollback()
-                flash(f"{error} Die bisherige Zeichnung bleibt erhalten.", "danger")
-                return redirect(detail_url(report_id), code=303)
+                return drawing_error(report_id, f"{error} Die bisherige Zeichnung bleibt erhalten.")
             for point, x, y in positions:
                 point.pos_x, point.pos_y = x, y
             message += " Bitte die übernommenen Stempelpositionen prüfen."
@@ -274,9 +301,12 @@ def drawing(report_id):
     report.drawing = content
     report.drawing_width = width
     report.drawing_height = height
-    report.drawing_name = upload.filename[:255]
+    # The browser may have rendered the first PDF page to a smaller image.
+    report.drawing_name = (request.form.get("original_name", "").strip() or upload.filename)[:255]
     db.session.commit()
     flash(message, "success")
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(saved=True)
     return redirect(detail_url(report_id, "masspruefung"), code=303)
 
 
@@ -400,13 +430,17 @@ def marker(report_id, operation):
 @bp.get("/<int:report_id>/pdf")
 @login_required
 def pdf(report_id):
-    from .pdf import report_filename, report_pdf
+    from .pdf import drawing_pdf, report_filename, report_pdf
 
     report = db.get_or_404(DimensionReport, report_id)
+    drawing_only = request.args.get("part") == "drawing"
+    if drawing_only and not report.drawing_name:
+        abort(404)
     article_name = report.article_name
     if not article_name and report.article_no:
         article_name = db.session.scalar(select(Article.article_name).where(Article.article_no == report.article_no))
-    return send_file(report_pdf(report), mimetype="application/pdf", download_name=report_filename(report, article_name),
+    document = drawing_pdf(report) if drawing_only else report_pdf(report)
+    return send_file(document, mimetype="application/pdf", download_name=report_filename(report, article_name, drawing_only),
                      as_attachment=True, max_age=0)
 
 

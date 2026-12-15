@@ -261,6 +261,22 @@ with app.app_context():
     assert pages[1].mediabox.width > pages[1].mediabox.height
     assert page_images(pages[1], landscape_pdf)[0][0] > pages[1].mediabox.width * 0.85
 
+    # The drawing-only export shares PDF permissions, even for direct requests.
+    drawing_only_url = url + "/pdf?part=drawing"
+    assert reader.get(drawing_only_url).status_code == 403
+    assert "Nur Zeichnung als PDF" not in reader.get(url).text
+    single = admin.get(drawing_only_url)
+    assert f"Zeichnung-ART-QS-1-Deckel-QS-{report_id}.pdf" in single.headers["Content-Disposition"]
+    single_pdf = PdfReader(BytesIO(single.data))
+    assert len(single_pdf.pages) == 1
+    page = single_pdf.pages[0]
+    assert not page.extract_text().strip() and page.mediabox.width > page.mediabox.height
+    assert len(page.images) == 1 and page_images(page, single_pdf)[0][0] > page.mediabox.width * 0.85
+    assert any(r > 140 and g < 95 and b < 95 for r, g, b in page.images[0].image.getdata())
+    portrait_sheet = PdfReader(BytesIO(admin.get(other + "/pdf?part=drawing").data))
+    assert len(portrait_sheet.pages) == 1
+    assert portrait_sheet.pages[0].mediabox.height > portrait_sheet.pages[0].mediabox.width
+
     portrait_pdf = admin.get(other + "/pdf")
     portrait = PdfReader(BytesIO(portrait_pdf.data))
     assert len(portrait.pages) == 2 and portrait.pages[-1].mediabox.height > portrait.pages[-1].mediabox.width
@@ -415,6 +431,52 @@ with app.app_context():
     assert "Zeichnung hochladen" in admin.get(url).text
     assert form(drawing_url, dict(drawing=(png(), "restart.png"))).status_code == 303
     assert marker("add_point", dict(section_id=report_id, pos_x=300, pos_y=150)).get_json()["number"] == 1
+
+    # Browser-compressed files keep their source label. AJAX errors never replace a drawing.
+    disposable = create(title="Entfernen")
+    disposable_id = int(disposable.rsplit("/", 1)[1])
+    assert admin.get(disposable + "/pdf?part=drawing").status_code == 404
+    assert "Nur Zeichnung als PDF" not in admin.get(disposable).text
+    for image, expected in [(BytesIO(b"wrong"), 400), (png(), 200)]:
+        response = admin.post(disposable + "/drawing", headers={"Accept": "application/json"},
+                              data=dict(revision_token=stored_revision(disposable), access_csrf=CSRF,
+                                        drawing=(image, "seite.png"), original_name="0123.pdf", drawing_action="upload"))
+        assert response.status_code == expected and response.is_json
+    assert response.get_json()["saved"]
+    assert db.session.get(DimensionReport, disposable_id).drawing_name == "0123.pdf"
+    assert form(disposable + "/measurement", dict(POINT, sample_reading=["10"]), report_url=disposable).status_code == 303
+    marker("add_point", dict(section_id=disposable_id, pos_x=30, pos_y=80), report_url=disposable)
+
+    def test_role(name, rights):
+        role = Role(name=name, active=True)
+        db.session.add(role)
+        for right in rights:
+            role.permissions.append(Permission.query.filter_by(name=right).first() or Permission(name=right))
+        member = User(username=name, role=role, active=True, password_hash="unused")
+        db.session.add(member)
+        db.session.commit()
+        return client_for(member)
+
+    inspector = test_role("qs-edit", ["quality.inspect", "quality.view"])
+    manager = test_role("qs-delete", ["quality.view", "quality.delete"])
+    delete_url = disposable + "/delete"
+    data = dict(confirm_delete_report="yes", access_csrf=CSRF, revision_token=stored_revision(disposable),
+                created_at=db.session.get(DimensionReport, disposable_id).created_at.isoformat())
+    for blocked in [outsider, reader, inspector]:
+        assert blocked.get(delete_url).status_code == 403
+        assert blocked.post(delete_url, data=data).status_code == 403
+    assert "Maßbericht löschen" not in inspector.get(disposable).text
+    assert "Maßbericht löschen" in manager.get(disposable).text
+    assert "Erfasste Istwerte · 1" in manager.get(delete_url).text
+    assert manager.post(delete_url, data=dict(data, access_csrf="")).status_code == 400
+    assert manager.post(delete_url, data=dict(data, confirm_delete_report="")).status_code == 400
+    assert manager.post(delete_url, data=dict(data, revision_token="0")).status_code == 409
+    assert DimensionResult.query.filter_by(report_id=disposable_id).count() == 2
+    assert manager.post(delete_url, data=data).status_code == 303
+    assert admin.get(disposable).status_code == 404
+    assert db.session.get(DimensionReport, disposable_id) is None
+    assert DimensionResult.query.filter_by(report_id=disposable_id).count() == 0
+    assert admin.get(drawing_url).status_code == 200 and saved.points[0].sort_order == 1
 
     sample = SamplingOrder.query.first()
     assert sample is not None

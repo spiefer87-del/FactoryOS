@@ -1,0 +1,67 @@
+{% if report.drawing_name %}
+<dialog class="dr-dialog" id="dr-replace" aria-labelledby="dr-replace-title">
+    <h3 id="dr-replace-title">Zeichnung ersetzen</h3>
+    <p>Alle Prüfmerkmale und Messwerte bleiben erhalten.</p>
+{% endif %}
+<form method="post" enctype="multipart/form-data" action="{{ url_for('dimension_reports.drawing', report_id=report.id) }}"
+      class="qm-drawing-form" data-pdf-module="{{ url_for('static', filename='vendor/pdfjs-5.6.205/pdf.min.js') }}">
+    {{ fields.security() }}
+    <input type="hidden" name="drawing_action" value="{{ 'replace' if report.drawing_name else 'upload' }}">
+    <label>{{ 'Neue Datei' if report.drawing_name else 'Zeichnung auswählen' }}
+        <input type="file" name="drawing" accept=".pdf,.jpeg,.jpg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+    </label>
+    <small>PDF (erste Seite), JPEG, PNG oder WebP bis 50 MB. Große Dateien werden vor dem Hochladen verkleinert.</small>
+    {% if report.drawing_name %}
+    <fieldset class="dr-choice">
+        <legend>Was passiert mit den Stempeln?</legend>
+        <label><input type="radio" name="keep_markers" value="no" checked>Stempel neu setzen</label>
+        <small>Für einen geänderten Zeichnungsaufbau.</small>
+        <label><input type="radio" name="keep_markers" value="yes">Stempelpositionen übernehmen</label>
+        <small>Für gleich aufgebaute Zeichnungen. Bitte die Positionen in der Vorschau prüfen.</small>
+    </fieldset>
+    {% endif %}
+    <span role="status" hidden></span>
+    <span role="alert" class="qm-field-error" hidden></span>
+    <div class="qm-file-actions">
+        {% if report.drawing_name %}
+        <button type="button" class="btn-secondary" data-close-drawing>Abbrechen</button>
+        <button type="button" class="btn-secondary" hidden data-preview-url="{{ url_for('dimension_reports.preview_drawing', report_id=report.id) }}">Vorschau mit Stempeln</button>
+        {% endif %}
+        <button type="submit" class="btn-primary">{{ 'Jetzt ersetzen' if report.drawing_name else 'Zeichnung hochladen' }}</button>
+    </div>
+</form>
+{% if report.drawing_name %}
+</dialog>
+<dialog class="dr-dialog" id="stamp-preview" aria-labelledby="preview-title">
+    <div class="qm-module-header">
+        <h3 id="preview-title">Vorschau mit Stempeln</h3>
+        <form method="dialog" class="qm-file-actions">
+            <button class="btn-secondary" type="button" data-preview-zoom>Originalgröße</button>
+            <button class="btn-secondary">Schließen</button>
+        </form>
+    </div>
+    <p>Die neue Zeichnung wird erst mit „Jetzt ersetzen“ gespeichert.</p>
+    <div class="qm-preview-scroll"><img alt="Neue Zeichnung mit übernommenen Stempelpositionen"></div>
+</dialog>
+<dialog class="dr-dialog" id="dr-remove" aria-labelledby="dr-remove-title">
+    <h3 id="dr-remove-title">Zeichnung entfernen</h3>
+    <p class="qm-multiline">{{ report.drawing_name }}</p>
+    <form method="post" action="{{ url_for('dimension_reports.remove_drawing', report_id=report.id) }}">
+        {{ fields.security() }}
+        <input type="hidden" name="confirm_remove" value="yes">
+        <fieldset class="dr-choice">
+            <legend>Was soll entfernt werden?</legend>
+            <label><input type="radio" name="remove_scope" value="drawing" checked>Nur die Zeichnung und ihre Stempel</label>
+            <small>Prüfmerkmale und Messwerte bleiben erhalten.</small>
+            <label><input type="radio" name="remove_scope" value="all">Auch alle Prüfmerkmale und Messwerte</label>
+            <small>Sie bestätigen die Löschung im nächsten Schritt. Der Maßbericht bleibt erhalten.</small>
+        </fieldset>
+        <div class="qm-file-actions">
+            <button type="button" class="btn-secondary" data-close-drawing>Abbrechen</button>
+            <button type="submit" class="btn-danger">Zeichnung entfernen</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+<noscript>Für große Dateien und die Zeichnungsverwaltung bitte JavaScript aktivieren.</noscript>
+<script defer src="{{ url_for('static', filename='js/dimension_report_preview.js', v='20261215-upload') }}"></script>

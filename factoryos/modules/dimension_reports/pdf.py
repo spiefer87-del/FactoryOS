@@ -7,6 +7,8 @@ from PIL import Image, ImageChops
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import BaseDocTemplate, Frame, Image as PdfImage, NextPageTemplate, PageBreak, PageTemplate, Spacer, TableStyle
 
 from factoryos.modules.quality.inspection_plan.services.marker_service import render_qm_markers
@@ -17,8 +19,8 @@ from .service import REASONS, result_status
 PARTS_PER_TABLE = 7
 
 
-def report_filename(report, article_name):
-    parts = ["Massbericht"]
+def report_filename(report, article_name, drawing_only=False):
+    parts = ["Zeichnung" if drawing_only else "Massbericht"]
     for value, byte_limit in ((report.article_no, 55), (article_name, 130)):
         clean = re.sub(r"[^\w.-]+", "-", normalize("NFC", value or "")).strip(".-_")
         clean = clean.encode("utf-8")[:byte_limit].decode("utf-8", errors="ignore").rstrip(".-_")
@@ -98,16 +100,35 @@ def export_drawing(report):
     return cropped, markers, right - left, bottom - top
 
 
-def drawing_page(report):
+def stamped_sheet(report, heading_space):
     drawing, markers, width, height = export_drawing(report)
     page_width, page_height = landscape(A4) if width > height else A4
     margin = 8 * mm
     frame_width, frame_height = page_width - 2 * margin, page_height - 2 * margin
-    heading_space = 8 * mm
     available_height = frame_height - heading_space
     scale = min(frame_width / width, available_height / height)
     image_width, image_height = width * scale, height * scale
     stamped = render_qm_markers(drawing, markers, image_width / mm, image_height / mm)
+    return stamped, (page_width, page_height), (image_width, image_height), margin
+
+
+def drawing_pdf(report):
+    stamped, page_size, (width, height), _ = stamped_sheet(report, 0)
+    output = BytesIO()
+    canvas = Canvas(output, pagesize=page_size)
+    canvas.setTitle(f"Gestempelte Zeichnung · Maßbericht {report.id}")
+    canvas.drawImage(ImageReader(stamped), (page_size[0] - width) / 2, (page_size[1] - height) / 2,
+                     width=width, height=height)
+    canvas.save()
+    output.seek(0)
+    return output
+
+
+def drawing_page(report):
+    heading_space = 8 * mm
+    stamped, (page_width, page_height), (image_width, image_height), margin = stamped_sheet(report, heading_space)
+    frame_width, frame_height = page_width - 2 * margin, page_height - 2 * margin
+    available_height = frame_height - heading_space
     image = PdfImage(stamped, width=image_width, height=image_height, hAlign="CENTER")
 
     def label(canvas, document):

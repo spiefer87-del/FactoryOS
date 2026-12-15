@@ -1,0 +1,21 @@
+{% extends 'quality/dimension_reports/base.html' %}
+{% block report_content %}
+{% import 'quality/inspection_plan/components/fields.html' as fields with context %}
+<section class="qm-module">
+    <h2>Maßbericht #{{ report.id }} endgültig löschen?</h2>
+    <p class="qm-multiline"><strong>{{ report.title }}</strong> · {{ report.measured_on.strftime('%d.%m.%Y') }}</p>
+    <p>{{ report.article_no }} {{ report.article_name or '' }}</p>
+    <div class="qm-error-summary">
+        <strong>Der gesamte Maßbericht wird gelöscht.</strong>
+        <p>Prüfmerkmale · {{ report.points|length }}<br>Erfasste Istwerte · {{ reading_count }}</p>
+        {% if report.drawing_name %}<p class="qm-multiline">Zeichnung mit allen Stempeln · {{ report.drawing_name }}</p>{% endif %}
+        Diese Aktion kann nicht rückgängig gemacht werden.
+    </div>
+    <form method="post" class="qm-top-actions qm-confirm-removal">
+        {{ fields.security() }}
+        <input type="hidden" name="created_at" value="{{ report.created_at.isoformat() }}">
+        <a class="btn-secondary" href="{{ url_for('dimension_reports.detail', report_id=report.id) }}">Abbrechen</a>
+        <button class="btn-danger" name="confirm_delete_report" value="yes" type="submit">Maßbericht endgültig löschen</button>
+    </form>
+</section>
+{% endblock %}

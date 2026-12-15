@@ -6,7 +6,12 @@
 {% set editable = can_access('dimension_reports.create') %}
 <nav class="qm-top-actions">
     <a class="btn-secondary" href="{{ url_for('dimension_reports.overview') }}">← Maßberichte</a>
-    {% if can_access('dimension_reports.pdf') %}<a class="btn-primary" href="{{ url_for('dimension_reports.pdf', report_id=report.id) }}">PDF exportieren</a>{% endif %}
+    {% if can_access('dimension_reports.pdf') %}
+    <div class="qm-file-actions">
+        <a class="btn-primary" href="{{ url_for('dimension_reports.pdf', report_id=report.id) }}">Maßbericht als PDF</a>
+        {% if report.drawing_name %}<a class="btn-secondary" href="{{ url_for('dimension_reports.pdf', report_id=report.id, part='drawing') }}">Nur Zeichnung als PDF</a>{% endif %}
+    </div>
+    {% endif %}
 </nav>
 <section class="qm-module" id="berichtsdaten">
     <h2>Maßbericht #{{ report.id }} · {{ report.title }}</h2>
@@ -35,66 +40,36 @@
     {% set marked = report.points | selectattr('pos_x', 'number') | list %}
     {% set unmarked = report.points | selectattr('pos_x', 'none') | list %}
     {% if report.drawing_name %}
-        <p class="qm-multiline"><strong>Aktuelle Zeichnung</strong> · {{ report.drawing_name }}</p>
-    {% endif %}
-    {% if editable %}
-        <form method="post" enctype="multipart/form-data" action="{{ url_for('dimension_reports.drawing', report_id=report.id) }}" class="qm-edit-form qm-drawing-form">
-            {{ fields.security() }}
-            <label>{{ 'Neue Zeichnung' if report.drawing_name else 'Zeichnung' }}
-                <input type="file" name="drawing" accept="application/pdf,image/jpeg,image/png,image/webp" required>
-            </label>
-            <small>PDF (erste Seite), JPEG, PNG oder WebP · bis 16 MB</small>
-            {% if report.drawing_name %}
-            <div class="qm-transfer">
-                <label><input type="checkbox" name="keep_markers" value="yes"> Stempelpositionen übernehmen</label>
-                <small>Bei gleichem Zeichnungsaufbau die Positionen in der Vorschau prüfen. Ohne Häkchen setzen Sie die Stempel neu. Prüfmerkmale und Messwerte bleiben in beiden Fällen erhalten.</small>
-            </div>
-            {% endif %}
-            <div class="qm-file-actions">
-                {% if report.drawing_name %}
-                <button type="button" class="btn-secondary" hidden data-preview-url="{{ url_for('dimension_reports.preview_drawing', report_id=report.id) }}">Vorschau mit Stempeln</button>
-                {% endif %}
-                <button type="submit" class="btn-primary" name="drawing_action" value="{{ 'replace' if report.drawing_name else 'upload' }}">{{ 'Zeichnung ersetzen' if report.drawing_name else 'Zeichnung hochladen' }}</button>
-            </div>
-            <span role="alert" class="qm-field-error" hidden></span>
-        </form>
-        {% if report.drawing_name %}
-        <dialog id="stamp-preview" aria-labelledby="preview-title">
-            <div class="qm-module-header">
-                <h3 id="preview-title">Vorschau mit Stempeln</h3>
-                <form method="dialog" class="qm-file-actions">
-                    <button class="btn-secondary" type="button" data-preview-zoom>Originalgröße</button>
-                    <button class="btn-secondary">Schließen</button>
-                </form>
-            </div>
-            <p>Bitte die Stempelpositionen prüfen. Die bisherige Zeichnung bleibt bis zum Ersetzen gespeichert.</p>
-            <div class="qm-preview-scroll"><img alt="Neue Zeichnung mit übernommenen Stempelpositionen"></div>
-        </dialog>
-        <script defer src="{{ url_for('static', filename='js/dimension_report_preview.js', v='20261214') }}"></script>
-        <details class="qm-drawing-action qm-drawing-remove">
-            <summary>Zeichnung entfernen</summary>
-            <form method="post" action="{{ url_for('dimension_reports.remove_drawing', report_id=report.id) }}">
-                {{ fields.security() }}
-                <input type="hidden" name="confirm_remove" value="yes">
-                <p>Nur die Zeichnung und die Stempelpositionen entfernen? Die Prüfmerkmale und Messwerte bleiben im Bericht.</p>
-                <button type="submit" class="btn-secondary" name="remove_scope" value="drawing">Nur Zeichnung entfernen</button>
-                <hr>
-                <p>Auch alle Prüfmerkmale und Messwerte löschen? Im nächsten Schritt können Sie die Löschung prüfen und bestätigen.</p>
-                <button type="submit" class="btn-danger" name="remove_scope" value="all">Mit Prüfmerkmalen löschen …</button>
-            </form>
-        </details>
-        {% set marker_create_url = url_for('dimension_reports.marker', report_id=report.id, operation='create_characteristic_with_marker') %}
-        {% include 'quality/inspection_plan/components/marker_modal.html' %}
-        {% if unmarked %}
-        <div class="qm-notice" data-placement-box>
-            <label for="report-placement">Stempel setzen</label>
-            <select id="report-placement">
-                <option value="">Neues Prüfmaß anlegen</option>
-                {% for point in unmarked %}<option value="{{ point.id }}" data-name="{{ point.name }}">Nr. {{ point.sort_order }} · {{ point.name }}</option>{% endfor %}
-            </select>
-            <small role="status">Für ein vorhandenes Prüfmaß die Nummer auswählen und in die Zeichnung klicken.</small>
+    <div class="dr-file">
+        <strong class="qm-multiline">{{ report.drawing_name }}</strong>
+        {% if editable %}
+        <div class="qm-file-actions">
+            <button type="button" class="btn-secondary" data-open-drawing="dr-replace">Zeichnung ersetzen</button>
+            <button type="button" class="btn-danger" data-open-drawing="dr-remove">Zeichnung entfernen</button>
         </div>
         {% endif %}
+    </div>
+    {% endif %}
+    {% if editable %}
+        {% include 'quality/dimension_reports/drawing_tools.html' %}
+        {% if report.drawing_name %}
+        <div class="dr-stamps">
+            <h3>Stempel setzen</h3>
+            {% if unmarked %}
+            <div data-placement-box>
+                <label for="report-placement">Prüfmerkmal auswählen</label>
+                <select id="report-placement">
+                    <option value="">Neues Prüfmaß anlegen</option>
+                    {% for point in unmarked %}<option value="{{ point.id }}" data-name="{{ point.name }}">Nr. {{ point.sort_order }} · {{ point.name }}</option>{% endfor %}
+                </select>
+                <small role="status">Prüfmerkmal wählen und die passende Stelle in der Zeichnung anklicken.</small>
+            </div>
+            {% else %}
+            <small>Für ein neues Prüfmerkmal die passende Stelle in der Zeichnung anklicken.</small>
+            {% endif %}
+            {% set marker_create_url = url_for('dimension_reports.marker', report_id=report.id, operation='create_characteristic_with_marker') %}
+            {% include 'quality/inspection_plan/components/marker_modal.html' %}
+        </div>
         {% endif %}
     {% endif %}
     <div class="qm-dimension-legacy">
@@ -132,5 +107,10 @@
         {% with point=none %}{% include 'quality/dimension_reports/measurement.html' %}{% endwith %}
     {% endif %}
 </section>
+{% if can_access('dimension_reports.delete_report') %}
+<div class="dr-delete">
+    <a class="btn-danger" href="{{ url_for('dimension_reports.delete_report', report_id=report.id) }}">Maßbericht löschen</a>
+</div>
+{% endif %}
 <script src="{{ url_for('static', filename='js/qm_builder.js', v='20261214-drawing-actions') }}"></script>
 {% endblock %}
