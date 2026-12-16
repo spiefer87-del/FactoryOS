@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import secrets
 from sqlalchemy import inspect
+from sqlalchemy.dialects.sqlite import insert
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 if __name__ == "__main__":
     os.environ.setdefault("FACTORYOS_SECRET_KEY", secrets.token_hex(48))
 from factoryos.extensions import db
+from factoryos.modules.admin.permissions.models import Permission
 from factoryos.modules.notifications.models import TABLES
 
 
@@ -26,8 +28,9 @@ def install(check=False):
         for table, columns in {
             "users":["id","role_id","active"], "roles":["id","active"],
             "gauge":["internal_due","external_due","next_calibration","internal_interval","external_interval"],
+            "permissions":["id","name","description"],
             "gauge_group":["id"], "time_bookings":["id","process","end_time","machine_id"],
-            "machines":["machine_no"]
+            "orders":["id","order_no","is_project"], "machines":["machine_no"]
         }.items():
             if not inspector.has_table(table) or set(columns) - {c["name"] for c in inspector.get_columns(table)}:
                 raise RuntimeError(f"FactoryOS 1.5.1 erforderlich. Tabelle {table} prüfen.")
@@ -38,6 +41,19 @@ def install(check=False):
                     raise RuntimeError(f"Abweichende Struktur bei {table.name}.")
             elif not check:
                 table.create(conn)
+        if not check:
+            # SQLite deployments without FK enforcement must also detach deleted orders.
+            conn.exec_driver_sql("""
+                CREATE TRIGGER IF NOT EXISTS internal_mail_order_detach
+                BEFORE DELETE ON orders
+                BEGIN
+                    UPDATE internal_message_context SET order_id = NULL WHERE order_id = OLD.id;
+                END
+            """)
+            # Register the right, but never silently assign it to existing roles.
+            conn.execute(insert(Permission.__table__).values(
+                name="notifications.manage", description="Zuständigkeiten für Benachrichtigungen verwalten"
+            ).on_conflict_do_nothing(index_elements=["name"]))
 
 
 def main():

@@ -3,7 +3,6 @@
 {% block title %}Messmittel{% endblock %}
 {% block subtitle %}<p>Kalibriertermine und Einsatzstatus · Stand {{ display_date(today) }}</p>{% endblock %}
 {% block actions %}
-{% if can_edit %}<a class="btn-secondary" href="{{ url_for('notifications.recipients',topic='gauges') }}">Zuständigkeiten</a>{% endif %}
 <a class="btn-secondary" href="{{ url_for('.group_list') }}">Prüfmittelgruppen</a>
 {% if can_edit %}<a class="btn-primary" href="{{ url_for('.gauge_new') }}">+ Messmittel anlegen</a>{% endif %}
 {% endblock %}

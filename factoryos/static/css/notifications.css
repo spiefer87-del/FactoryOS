@@ -62,3 +62,29 @@
   .nt .nt-card{padding:12px}
   .nt .nt-actions button{padding:9px}
 }
+.nt .nt-compose,.nt .nt-compose:hover{color:white;text-decoration:none}
+.nt header{margin-top:12px}
+.nt .nt-letter label{margin:14px 0}
+.nt textarea{display:block;width:100%;margin-top:7px;resize:vertical;border-radius:10px;border:1px solid #c6d3e2;padding:12px;color:#17263d;font:inherit;font-weight:400;line-height:1.55}
+.nt .nt-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:18px 0 24px}
+.nt summary{cursor:pointer;color:var(--link);font-weight:600}
+.nt select{max-width:100%;text-overflow:ellipsis}
+.nt .nt-actions .nt-text{width:auto}
+@media(max-width:480px){
+  .nt nav{justify-content:space-between;gap:4px}
+  .nt .nt-letter :is(input,textarea,select){font-size:16px}
+  .nt header .nt-compose{padding:10px 12px;font-size:.85rem}
+}
+@media(max-width:425px){
+  .nt .nt-filter{width:100%;gap:0;justify-content:space-between}
+  .nt .nt-filter a{padding:10px 3px;font-size:clamp(11px,3.4vw,13px)}
+}
+.nt .nt-person{display:flex;align-items:center;gap:6px;min-width:0}
+.nt .nt-person select{min-width:0;flex:1}
+.nt .nt-person button{width:auto}
+.nt #nt-people{min-width:0}
+.nt .nt-letter input[type=file]{display:block;margin:7px 0;width:100%;max-width:100%;font-weight:400}
+.nt .nt-files{display:grid;gap:8px;margin-bottom:20px}
+.nt .nt-files a{padding:10px 12px;border:1px solid #d5deeb;background:#f6f8fc;border-radius:10px}
+.nt .nt-files small{margin-left:8px}
+.nt .nt-order-links{gap:8px;margin:12px 0}

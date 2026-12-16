@@ -68,7 +68,7 @@ with app.app_context():
     assert a.post(base+"telegram").status_code==400
     service.scan()
     assert count(a)==count(b)==0
-    assert "Standardempfänger" in a.get(base).text
+    assert "Standardempfänger" in a.get("/admin/notifications").text
     submit(a,"recipients",topic="gauges",target=0,revision=0,user_id=other.id)
     assert not Recipient.query.count()
     submit(a,"recipients",topic="gauges",target=0,revision=0,user_id=admin.id)

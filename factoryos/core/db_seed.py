@@ -47,6 +47,7 @@ def seed_permissions():
 
     permissions = [
 
+        "notifications.manage",
         "users.view",
         "users.create",
         "users.edit",

@@ -1,17 +1,28 @@
 {% extends 'layout/base.html' %}
 {% block content %}
 <div class="nt">
-    <header>
-        <div><h1>Benachrichtigungen</h1>
-        {% if online %}<p>Zuletzt geprüft am {{ activity_time(monitor.last_scan) }}</p>
-        {% else %}<p class="nt-alert">Keine aktuelle Prüfung. Bitte den Benachrichtigungsdienst prüfen lassen.</p>{% endif %}</div>
+    {% if request.endpoint == 'notifications.recipients' %}
+    <a class="nt-link" href="{{ url_for('admin.dashboard') }}">← Administration</a>
+    <header><h1>Benachrichtigungen</h1>
+        <p>Hier legst du fest, wer automatische Meldungen erhält.</p>
+        {% if online %}<small>Zuletzt geprüft am {{ activity_time(monitor.last_scan) }}</small>
+        {% else %}<p class="nt-alert">Keine aktuelle Prüfung. Bitte den Benachrichtigungsdienst prüfen.</p>{% endif %}
     </header>
-    <nav aria-label="Benachrichtigungen">
-        {% for endpoint,name in [('index','Posteingang'),('recipients','Zuständigkeiten'),('channel','Telegram')] if endpoint!='recipients' or managers %}
-        <a class="nt-link" {% if request.endpoint=='notifications.'~endpoint %}aria-current="page"{% endif %}
-           href="{{ url_for('.recipients',topic=managers[0]) if endpoint=='recipients' else url_for('.'~endpoint) }}">{{ name }}</a>
+    {% else %}
+    <header class="nt-row">
+        <h1>Postfach</h1>
+        {% if request.endpoint != 'notifications.compose' %}
+        <a class="btn-primary nt-compose" href="{{ url_for('.compose',order=order.id) if order else url_for('.compose') }}">+ Neue Nachricht</a>
+        {% endif %}
+    </header>
+    <nav aria-label="Persönliches Postfach">
+        {% for endpoint,name in [('index','Posteingang'),('outbox','Postausgang'),('channel','Telegram')] %}
+        <a class="nt-link" {% if request.endpoint=='notifications.'~endpoint or
+            (request.endpoint=='notifications.message' and endpoint==('outbox' if sent else 'index')) %}aria-current="page"{% endif %}
+           href="{{ url_for('.'~endpoint) }}">{{ name }}</a>
         {% endfor %}
     </nav>
+    {% endif %}
     {% block panel %}{% endblock %}
 </div>
 {% endblock %}

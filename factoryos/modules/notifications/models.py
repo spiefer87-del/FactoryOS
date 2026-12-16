@@ -59,4 +59,49 @@ class Monitor(db.Model):
     telegram_status = db.Column(db.String(16), nullable=False, default="off")
 
 
-TABLES = (Recipient, Notice, Channel, Pairing, Monitor)
+class Message(db.Model):
+    """Private one-to-one mail. Kept separate from monitored events and Telegram."""
+    __tablename__ = "internal_message"
+    __table_args__ = (
+        db.Index("ix_mail_in", "recipient_id", "created_at"),
+        db.Index("ix_mail_unread", "recipient_id", "read_at"),
+        db.Index("ix_mail_sent", "sender_id", "created_at"),
+        db.UniqueConstraint("sender_id", "submission"),
+        db.CheckConstraint("sender_id <> recipient_id"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    sender = db.relationship("User", foreign_keys=[sender_id])
+    recipient = db.relationship("User", foreign_keys=[recipient_id])
+    parent_id = db.Column(db.Integer, db.ForeignKey("internal_message.id"))
+    submission = db.Column(db.String(32), nullable=False)
+    subject = db.Column(db.String(120), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    read_at = db.Column(db.DateTime)
+
+
+class MessageContext(db.Model):
+    """One private copy per recipient. Only the first copy appears in Sent."""
+    __tablename__ = "internal_message_context"
+    message_id = db.Column(db.Integer, db.ForeignKey("internal_message.id"), primary_key=True)
+    first_id = db.Column(db.Integer, db.ForeignKey("internal_message.id"), nullable=False, index=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id", ondelete="SET NULL"), index=True)
+    order_no = db.Column(db.String(50))
+    recipients = db.Column(db.Integer, nullable=False)
+    files = db.Column(db.Integer, nullable=False)
+    fingerprint = db.Column(db.String(64), nullable=False)
+
+
+class MessageFile(db.Model):
+    """One private attachment per dispatch, never hosted in the static directory."""
+    __tablename__ = "internal_message_file"
+    id = db.Column(db.Integer, primary_key=True)
+    first_id = db.Column(db.Integer, db.ForeignKey("internal_message.id"), nullable=False, index=True)
+    name = db.Column(db.String(150), nullable=False)
+    size = db.Column(db.Integer, nullable=False)
+    content = db.deferred(db.Column(db.LargeBinary, nullable=False))
+
+
+TABLES = (Recipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)

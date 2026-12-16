@@ -1,54 +1,78 @@
 {% extends 'notifications/base.html' %}
 {% block panel %}
-{% if default_missing %}<div class="nt-tip">Für Messmittel fehlt ein gültiger Standardempfänger. Ohne Einzelzuordnung bleibt die Meldung aus.
-<a class="nt-link" href="{{ url_for('.recipients',topic='gauges') }}">Empfänger festlegen</a></div>{% endif %}
-<a class="nt-tip" hidden id="nt-refresh" href="{{ url_for('.index') }}">Änderungen verfügbar · Posteingang aktualisieren</a>
+{% set sent = mode == 'sent' %}
+{% if mode in ('open','unread','alerts') and not online %}
+<p class="nt-alert">Automatische Meldungen sind möglicherweise veraltet. Bitte den Benachrichtigungsdienst prüfen lassen.</p>
+{% endif %}
+{% if not sent %}<a class="nt-tip" hidden id="nt-refresh" href="{{ url_for('.index') }}">Änderungen verfügbar · Posteingang aktualisieren</a>{% endif %}
 <section class="nt-card">
-<div class="nt-row">
-    <div class="nt-options">
-        {% for key, label in [('open','Aktuell'),('unread','Ungelesen'),('history','Verlauf')] %}
-        <a class="nt-link" href="{{ url_for('.index',show=key) }}" {% if mode==key %}aria-current="page"{% endif %}>{{ label }}</a>
-        {% endfor %}
+{% if mode=='order' %}
+<h2><a href="{{ url_for('orders.detail',order_id=order.id) }}">Auftrag {{ order.order_no }}</a></h2>
+<p>Hier siehst du nur deine eigenen gesendeten und empfangenen Nachrichten zu diesem Auftrag.</p>
+{% elif sent %}
+<h2>Gesendete Nachrichten</h2>
+{% else %}
+    <div class="nt-row">
+        <div class="nt-options nt-filter">
+            {% for key, label in [('open','Alle'),('unread','Ungelesen'),('mail','Intern'),('alerts','System'),('history','Verlauf')] %}
+            <a class="nt-link" {% if mode==key %}aria-current="page"{% endif %} href="{{ url_for('.index',show=key) }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+        {% if mode!='history' and page.total %}
+        <form method="post" action="{{ url_for('.read') }}">
+            <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+            <input type="hidden" name="id" value="all">
+            <input type="hidden" name="show" value="{{ mode }}">
+            <button class="nt-text">Alle als gelesen markieren</button>
+        </form>
+        {% endif %}
     </div>
-    {% if mode!='history' and page.total %}
-    <form method="post" action="{{ url_for('.read') }}">
-        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
-        <input type="hidden" name="id" value="all">
-        <button class="nt-text">Alle als gelesen markieren</button>
-    </form>
-    {% endif %}
-</div>
+    {% if mode=='history' %}<p>Automatische Meldungen, die für dich nicht mehr aktuell sind.</p>{% endif %}
+{% endif %}
 {% for item in page.items %}
-<article class="nt-entry {{ 'nt-new' if not item.read_at and not item.resolved_at }}">
-    <div class="nt-row"><small>{{ topics[item.topic] }} · {{ activity_time(item.created_at) }}</small>
-    {% if item.resolved_at %}<small>Beendet · {{ activity_time(item.resolved_at) }}</small>
-    {% elif not item.read_at %}<strong class="nt-pill">Neu</strong>{% endif %}</div>
+{% set internal = item.kind == 'mail' %}
+{% set unread = not item.outgoing and not item.read_at and not item.resolved_at %}
+<article class="nt-entry {{ 'nt-new' if unread }}">
+    <div class="nt-row">
+        <small>{% if internal %}<strong>{{ 'An' if item.outgoing else 'Von' }} {{ item.peer }}{% if item.outgoing and item.recipients and item.recipients>1 %} + {{ item.recipients-1 }} weitere{% endif %}</strong>{% else %}{{ topics[item.kind] }}{% endif %}
+            · {{ activity_time(item.created_at) }}</small>
+        {% if item.resolved_at %}<small>Beendet · {{ activity_time(item.resolved_at) }}</small>
+        {% elif unread %}<strong class="nt-pill">Neu</strong>{% endif %}
+    </div>
     <h2>{{ item.title }}</h2>
-    <p>{{ item.body }}</p>
+    {% if item.order_no and mode!='order' %}<span class="nt-pill">Auftrag {{ item.order_no }}</span>{% endif %}
+    {% if item.files %}<small>📎 {{ item.files }} {{ 'Anhang' if item.files==1 else 'Anhänge' }}</small>{% endif %}
+    <p>{{ item.body|truncate(160,True,'…',0) if internal else item.body }}</p>
     {% if item.delivery in ['failed','retry'] and not item.resolved_at %}
     <p class="nt-alert">{{ 'Telegram-Versand fehlgeschlagen.' if item.delivery=='failed' else 'Telegram wird erneut versucht.' }}</p>
     {% endif %}
+    {% if item.outgoing %}
+        <a class="nt-link" href="{{ url_for('.message',mid=item.id) }}">Nachricht öffnen →</a>
+    {% else %}
     <form class="nt-actions" method="post" action="{{ url_for('.read') }}">
         <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
         <input type="hidden" name="id" value="{{ item.id }}">
+        <input type="hidden" name="kind" value="{{ item.kind }}">
         <input type="hidden" name="show" value="{{ mode }}">
-        <button class="btn-secondary" name="action" value="open">{{ 'Messmittel' if item.topic=='gauges' else 'Maschine' }} öffnen</button>
+        <button class="btn-secondary" name="action" value="open">{{ 'Nachricht' if internal else 'Messmittel' if item.kind=='gauges' else 'Maschine' }} öffnen</button>
         {% if not item.resolved_at %}
         <button class="nt-text" name="action" value="{{ 'unread' if item.read_at else 'read' }}">{{ 'Als ungelesen markieren' if item.read_at else 'Als gelesen markieren' }}</button>
         {% endif %}
     </form>
+    {% endif %}
 </article>
 {% else %}
 <div class="nt-empty">
-    <h2>{{ 'Keine früheren Meldungen' if mode=='history' else 'Alles gelesen' if mode=='unread' else 'Keine aktuellen Meldungen' }}</h2>
-    <p>{{ 'Hier stehen Meldungen, die für dich nicht mehr aktuell sind.' if mode=='history' else 'Hier erscheinen die dir zugeordneten Meldungen.' }}</p>
+    <h2>{{ 'Noch keine Nachrichten zum Auftrag' if order else 'Noch keine gesendeten Nachrichten' if sent else 'Keine früheren Meldungen' if mode=='history' else 'Alles gelesen' if mode=='unread' else 'Keine internen Nachrichten' if mode=='mail' else 'Keine aktuellen Meldungen' if mode=='alerts' else 'Dein Posteingang ist leer' }}</h2>
+    {% if sent %}<p>Hier findest du deine Nachrichten an Kolleginnen und Kollegen.</p>
+    {% elif mode=='open' %}<p>Hier erscheinen interne Nachrichten und automatische Meldungen.</p>{% endif %}
 </div>
 {% endfor %}
 {% if page.pages>1 %}
 <div class="nt-row">
-    {% if page.has_prev %}<a class="nt-link" href="{{ url_for('.index',show=mode,page=page.prev_num) }}">← Zurück</a>{% endif %}
+    {% if page.has_prev %}<a class="nt-link" href="{{ url_for('.order_mail',order_id=order.id,page=page.prev_num) if order else url_for('.outbox',page=page.prev_num) if sent else url_for('.index',show=mode,page=page.prev_num) }}">← Zurück</a>{% endif %}
     Seite {{ page.page }} von {{ page.pages }}
-    {% if page.has_next %}<a class="nt-link" href="{{ url_for('.index',show=mode,page=page.next_num) }}">Weiter →</a>{% endif %}
+    {% if page.has_next %}<a class="nt-link" href="{{ url_for('.order_mail',order_id=order.id,page=page.next_num) if order else url_for('.outbox',page=page.next_num) if sent else url_for('.index',show=mode,page=page.next_num) }}">Weiter →</a>{% endif %}
 </div>
 {% endif %}
 </section>

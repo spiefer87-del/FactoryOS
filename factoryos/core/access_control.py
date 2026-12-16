@@ -19,7 +19,10 @@ READ = {
 }
 EXPLICIT = {
     "notifications.index":"LOGIN", "notifications.count":"LOGIN", "notifications.read":"LOGIN",
-    "notifications.channel":"LOGIN", "notifications.recipients":"LOGIN",
+    "notifications.channel":"LOGIN", "notifications.compose":"LOGIN",
+    "notifications.download":"LOGIN", "notifications.order_mail":"orders.view",
+    "notifications.outbox":"LOGIN", "notifications.message":"LOGIN",
+    "notifications.recipients":"notifications.manage",
     'booking_review.repair':'ADMIN',
     'core.dashboard_customize':'LOGIN', 'profile.patch_notes':'LOGIN',
     "admin_users.list_users": "users.view", "admin_users.create_user": "users.create",
@@ -103,7 +106,9 @@ def allowed(spec, user=None):
     if spec == "ADMIN":
         return is_system_admin(user)
     if spec == "ADMIN_MENU":
-        return is_system_admin(user) or any(has_permission(user, "users." + a) for a in ("view", "create", "edit", "delete"))
+        return has_permission(user, "notifications.manage") or any(
+            has_permission(user, "users." + a) for a in ("view", "create", "edit", "delete")
+        )
     return has_permission(user, spec) if spec else True
 
 

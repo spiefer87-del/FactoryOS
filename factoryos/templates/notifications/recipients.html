@@ -1,13 +1,15 @@
 {% extends 'notifications/base.html' %}
 {% block panel %}
 <section class="nt-card">
+    <h2>Zuständigkeiten</h2>
     <div class="nt-options">
-    {% for key in managers %}
+    {% for key in topics %}
         <a class="nt-link" {% if topic==key %}aria-current="page"{% endif %} href="{{ url_for('.recipients',topic=key) }}">{{ topics[key] }}</a>
     {% endfor %}
     </div>
     <p>{% if topic=='gauges' %}Bei aktiven Messmitteln melden wir jede überfällige interne oder externe Prüfung ab dem Folgetag. Auch bisher nicht zugeordnete Alttermine zählen.
     {% else %}Der Dienst meldet beim Prüflauf offene Störungsbuchungen. Sehr kurze Störungen zwischen zwei Prüfläufen können unbemerkt bleiben.{% endif %}</p>
+    {% if not default_valid %}<p class="nt-tip">Kein gültiger Standardempfänger. Nur Einzelzuordnungen sind aktiv.</p>{% endif %}
     <form class="nt-picker" method="get">
         <input type="hidden" name="topic" value="{{ topic }}">
         <label>{{ 'Messmittel' if topic=='gauges' else 'Maschine' }} auswählen

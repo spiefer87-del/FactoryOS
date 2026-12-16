@@ -12,7 +12,7 @@ from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.production.models import TimeBooking
 from factoryos.modules.quality.gauges.calibration_service import schedule, today
 from factoryos.modules.quality.gauges.models import Gauge
-from .models import Channel, Notice, Recipient, Monitor
+from .models import Channel, Notice, Recipient, Monitor, Message, MessageContext
 
 TOPICS = {"gauges": "Messmittel", "faults": "Maschinenstörungen"}
 PERMISSIONS = {"gauges": "quality.view", "faults": "production.view"}
@@ -32,8 +32,18 @@ def inbox(user):
     return Notice.query.filter(Notice.user_id == user.id, Notice.topic.in_(topics))
 
 
+def visible_mail(user):
+    query = Message.query
+    if not has_permission(user, "orders.view"):
+        linked = db.select(MessageContext.message_id).where(MessageContext.order_no.isnot(None))
+        query = query.filter(~Message.id.in_(linked))
+    return query
+
+
 def unread(user):
-    return inbox(user).filter_by(read_at=None, resolved_at=None).count()
+    alerts = inbox(user).filter_by(read_at=None, resolved_at=None).with_entities(db.func.count(Notice.id))
+    messages = visible_mail(user).filter_by(recipient_id=user.id, read_at=None).with_entities(db.func.count(Message.id))
+    return db.session.query(alerts.scalar_subquery() + messages.scalar_subquery()).scalar()
 
 
 def monitor():

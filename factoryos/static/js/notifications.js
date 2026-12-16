@@ -32,3 +32,47 @@
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
 })();
+
+(() => {
+    const people = document.getElementById("nt-people");
+    if (people) {
+        const add = document.getElementById("nt-add");
+        const rows = () => [...people.querySelectorAll(".nt-person")];
+        function sync() {
+            const all = rows();
+            const selected = new Set(all.map(row => row.querySelector("select").value).filter(Boolean));
+            all.forEach((row, i) => {
+                const select = row.querySelector("select");
+                select.setAttribute("aria-label", "Empfänger " + (i + 1));
+                for (const option of select.options)
+                    option.disabled = option.value !== select.value && selected.has(option.value);
+                row.querySelector("button").hidden = all.length < 2;
+            });
+            add.hidden = all.length >= Math.min(20, people.querySelector("select").options.length - 1);
+        }
+        add.addEventListener("click", () => {
+            const row = rows()[0].cloneNode(true);
+            const select = row.querySelector("select");
+            select.value = "";
+            add.before(row);
+            sync();
+            select.focus();
+        });
+        people.addEventListener("change", sync);
+        people.addEventListener("click", event => {
+            const row = event.target.closest(".nt-person");
+            if (row && event.target.closest("button") && rows().length > 1) {
+                row.remove();
+                sync();
+            }
+        });
+        sync();
+    }
+    const input = document.querySelector(".nt-letter input[type=file]");
+    if (input) input.addEventListener("change", () => {
+        const bytes = Array.from(input.files).reduce((sum, file) => sum + file.size, 0);
+        input.setCustomValidity(input.files.length > 3 || bytes > 8388608 ?
+            "Bitte maximal drei Dateien mit zusammen höchstens 8 MB auswählen." : "");
+        input.reportValidity();
+    });
+})();

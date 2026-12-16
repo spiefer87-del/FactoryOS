@@ -6,6 +6,14 @@
 
 <div class="dashboard-grid">
 
+{% if can_access('notifications.recipients') %}
+<a href="{{ url_for('notifications.recipients') }}" class="dashboard-card">
+    <div class="card-icon" aria-hidden="true">🔔</div>
+    <div class="card-title">Benachrichtigungen</div>
+    <div class="card-desc">Zuständigkeiten für Messmittel und Maschinenstörungen</div>
+</a>
+{% endif %}
+
 {% if can_access('admin_users.list_users') %}<a href="{{ url_for('admin_users.list_users') }}" class="dashboard-card">
 
 <div class="card-icon">👥</div>

@@ -11,6 +11,9 @@
 <p>Werkzeug: {% if master.tool and can_access('tools.detail') %}<a class="order-link-chip order-tool-chip" href="{{ url_for('tools.detail',tool_id=master.tool.id) }}">{{ master.tool.tool_no }} ›</a>{% else %}{{ order.tool_no or 'Noch nicht zugeordnet' }}{% endif %}{% if master.tool_suggested %} · Artikelvorschlag, noch nicht am Auftrag gespeichert{% endif %}</p>
 <p>Status: {{ order.status }} · Sollmenge {{ order.target_qty }} Stück</p>
 <div class="page-actions">
+{% if not order.is_project and can_access('notifications.order_mail') %}
+<a class="btn-secondary" href="{{ url_for('notifications.order_mail',order_id=order.id) }}">Meine Nachrichten zum Auftrag</a>
+{% endif %}
 {% if can_edit_order %}<a class="btn-primary" href="{{ url_for('orders.edit',order_id=order.id) }}">Auftrag bearbeiten</a>{% endif %}
 {% if not order.completion and order.status|lower not in ['finished','fertig','abgeschlossen','locked','gesperrt','cancelled','canceled','storniert'] and can_access('orders.complete') %}<a class="btn-primary" href="{{ url_for('orders.complete',order_id=order.id) }}">Auftrag abschließen</a>{% endif %}
 <a class="btn-secondary" href="{{ url_for('orders.overview') }}">Alle Aufträge</a>

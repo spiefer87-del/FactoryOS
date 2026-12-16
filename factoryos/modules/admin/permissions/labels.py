@@ -1,5 +1,6 @@
 """German UI text only. Internal permission identifiers and grants are untouched."""
 GROUP_LABELS = {
+    "notifications": "Benachrichtigungen",
     'defects':'Artikel-Fehlerkatalog','complaints':'Reklamationen',
     'inventory':'Lagerverwaltung',
     "activity": "Aktivitätsprotokoll", "articles": "Artikel", "customers": "Kunden",
@@ -56,6 +57,8 @@ for group in ("machines", "materials", "tools", "tool_error"):
 for group in ("materials", "tools"):
     add(group, "documents", "Dokumente verwalten", "Dateien und Bilder hochladen sowie vorhandene Dokumente ins Archiv verschieben. Zum Herunterladen wird das Leserecht benötigt.")
 
+add("notifications", "manage", "Zuständigkeiten verwalten",
+    "Empfänger für Messmittel und Maschinenstörungen festlegen. Dazu sind die Geräte- und Maschinenlisten sowie die verfügbaren Empfänger sichtbar. Persönliche Postfächer bleiben privat.")
 add("activity", "view", "Protokoll ansehen", "Das zentrale Aktivitätsprotokoll mit protokollierten Änderungen und Benutzeraktionen öffnen.")
 add("orders", "delete", "Löschen", "Gewöhnliche Aufträge löschen. Musterungsaufträge werden nicht über diese Funktion gelöscht.")
 add("orders", "excel_import", "ERP-Aufträge importieren", "ERP-Exceldateien prüfen und eigene Importentwürfe bearbeiten. Aufträge und fehlende Stammdaten erst nach Bestätigung mit den jeweils zusätzlich erforderlichen Anlage- oder Bearbeitungsrechten übernehmen.")

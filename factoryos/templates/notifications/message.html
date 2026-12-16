@@ -1,0 +1,25 @@
+{% extends 'notifications/base.html' %}
+{% block panel %}
+<article class="nt-card">
+    <small>{{ 'An' if sent else 'Von' }} <strong>{{ names|join(', ') if sent else item.sender.username }}</strong> · {{ activity_time(item.created_at) }}</small>
+    <h2>{{ item.subject }}</h2>
+    {% if order %}
+    <div class="nt-actions nt-order-links"><a href="{{ url_for('orders.detail',order_id=order.id) }}">Auftrag {{ order.order_no }}</a>
+        <a href="{{ url_for('.order_mail',order_id=order.id) }}">Meine Nachrichten zum Auftrag</a></div>
+    {% elif context and context.order_no %}<p>Auftrag {{ context.order_no }} ist nicht mehr verfügbar.</p>{% endif %}
+    <div class="nt-body">{{ item.body }}</div>
+    {% if attachments %}
+    <section class="nt-files" aria-label="Anhänge">
+        {% for file in attachments %}
+        <a href="{{ url_for('.download',mid=item.id,fid=file.id) }}" download>↓ {{ file.name }} <small>{{ file.size|filesizeformat(true) }}</small></a>
+        {% endfor %}
+    </section>
+    {% endif %}
+    <div class="nt-actions">
+        {% if reply %}<a class="btn-primary nt-compose" href="{{ url_for('.compose', reply=item.id) }}">Antworten</a>
+        {% elif not sent %}<p>Eine Antwort ist derzeit nicht möglich.</p>{% endif %}
+        <a class="nt-text" href="{{ url_for('.outbox') if sent else url_for('.index') }}">Zurück zum {{ 'Postausgang' if sent else 'Posteingang' }}</a>
+    </div>
+    {% if parent %}{% include 'notifications/quote.html' %}{% endif %}
+</article>
+{% endblock %}

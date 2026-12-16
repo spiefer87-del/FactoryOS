@@ -1,0 +1,49 @@
+{% extends 'notifications/base.html' %}
+{% block panel %}
+<section class="nt-card">
+    <h2>{{ 'Antwort schreiben' if parent else 'Neue Nachricht' }}</h2>
+    {% if order %}
+    <div class="nt-tip"><a href="{{ url_for('.order_mail',order_id=order.id) }}">Auftrag {{ order.order_no }}</a>
+        · Nur Personen mit Auftragsleserecht stehen zur Auswahl.</div>
+    {% endif %}
+    <p>{{ 'Die Antwort geht nur an den Absender.' if parent else 'Jede Person erhält eine eigene Kopie. Weitere Empfänger bleiben verborgen.' }}</p>
+    {% if error %}<p class="nt-alert" role="alert">{{ error }}</p>{% endif %}
+    {% if not choices or (parent and parent.sender_id not in choices) %}
+        <p>Derzeit ist kein passender Empfänger verfügbar.</p>
+    {% else %}
+    <form method="post" class="nt-letter" enctype="multipart/form-data">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        <input type="hidden" name="submission" value="{{ submission }}">
+        {% if parent %}
+        <input type="hidden" name="recipient" value="{{ parent.sender_id }}">
+        <p>Antwort an <strong>{{ choices[parent.sender_id] }}</strong></p>
+        {% else %}
+        <fieldset id="nt-people">
+            <legend>Empfänger</legend>
+            {% for selected_id in selected or [none] %}
+            <div class="nt-person">
+                <select aria-label="Empfänger {{ loop.index }}" name="recipient" required>
+                    <option value="">Person auswählen</option>
+                    {% for uid,name in choices.items() %}<option value="{{ uid }}" {{ 'selected' if uid==selected_id }}>{{ name }}</option>{% endfor %}
+                </select>
+                <button type="button" class="nt-text" aria-label="Empfänger entfernen" hidden>Entfernen</button>
+            </div>
+            {% endfor %}
+            <button type="button" class="nt-text" id="nt-add" hidden>+ Weitere Person</button>
+        </fieldset>
+        {% endif %}
+        <label>Betreff<input type="text" name="subject" required maxlength="120" value="{{ subject }}"></label>
+        <label>Nachricht<textarea name="body" required maxlength="5000" rows="6" placeholder="Nachricht schreiben …">{{ body }}</textarea></label>
+        <label>Anhänge (optional)
+            <input type="file" name="attachments" multiple accept=".pdf,.png,.jpeg,.jpg,.webp" aria-describedby="nt-limits">
+        </label>
+        <p id="nt-limits">Bis zu 3 Dateien · zusammen 8 MB · PDF, JPEG, PNG oder WebP</p>
+        <div class="nt-actions">
+            <button class="btn-primary">Nachricht senden</button>
+            <a class="nt-text" href="{{ url_for('.message',mid=parent.id) if parent else url_for('.order_mail',order_id=order.id) if order else url_for('.index') }}">Abbrechen</a>
+        </div>
+    </form>
+    {% endif %}
+    {% if parent %}{% include 'notifications/quote.html' %}{% endif %}
+</section>
+{% endblock %}

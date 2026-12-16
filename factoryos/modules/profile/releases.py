@@ -5,6 +5,29 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.7",
+        "date": "16.12.2026",
+        "title": "Postfach für Teams und Fertigungsaufträge",
+        "summary": "Über die Glocke könnt ihr interne Nachrichten mit Anhängen an eine oder mehrere Personen senden.",
+        "changes": (
+            ("Rundnachrichten", "Wählt bis zu 20 Personen. Jede erhält eine eigene Kopie. Antworten gehen nur an den Absender."),
+            ("Anhänge", "Sendet bis zu drei PDF- oder Bilddateien mit insgesamt 8 MB. Nachrichten und Anhänge bleiben in FactoryOS."),
+            ("Fertigungsaufträge", "Über „Meine Nachrichten zum Auftrag“ seht ihr euren eigenen Austausch und könnt direkt zum Auftrag schreiben. Dafür braucht ihr und die Empfänger das Auftragsleserecht."),
+            ("Zuständigkeiten", "Automatische Empfänger verwaltet ihr unter Administration → Benachrichtigungen mit dem Recht „Zuständigkeiten verwalten“."),
+        ),
+    },
+    {
+        "version": "1.6.1",
+        "date": "16.12.2026",
+        "title": "Persönliches Postfach und interne Nachrichten",
+        "summary": "Die Glocke neben dem Profil öffnet den Posteingang für interne Nachrichten und automatische Meldungen.",
+        "changes": (
+            ("Nachrichten", "Schreibt Kollegen direkt in FactoryOS, antwortet auf Nachrichten und seht gesendete Nachrichten im Postausgang. Die Nachrichten bleiben in der App."),
+            ("Administration", "Zuständigkeiten findet ihr unter Administration → Benachrichtigungen. Sie erfordern das neue Recht „Zuständigkeiten verwalten“ oder die Systemadministration."),
+            ("Telegram", "Die persönlichen Telegram-Einstellungen bleiben über die Glocke erreichbar."),
+        ),
+    },
+    {
         "version": "1.6",
         "date": "16.12.2026",
         "title": "Persönliche Benachrichtigungen",
