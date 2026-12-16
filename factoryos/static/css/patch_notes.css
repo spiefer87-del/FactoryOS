@@ -1,0 +1,82 @@
+.navbar .fos-brand {
+    display:inline-flex; align-items:center; gap:9px; color:#fff; text-decoration:none;
+    min-height:44px; border-radius:7px; white-space:nowrap; line-height:1.15;
+}
+.navbar .fos-version {
+    display:inline-flex; align-items:center; gap:6px; font-size:12px;
+    font-weight:500; color:#cbd5e1; letter-spacing:.02em;
+}
+.navbar .fos-brand:hover .fos-version {color:white;text-decoration:underline}
+.fos-unread {
+    width:8px; height:8px; background:#4ade80; border-radius:50%;
+    box-shadow:0 0 0 3px #4ade8026;
+}
+.navbar .fos-brand:focus-visible {outline:2px solid #93c5fd;outline-offset:3px}
+.navbar .navbar-right {min-width:0}
+.navbar .profile-entry {min-width:0}
+.navbar .profile-entry > span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.navbar .profile-entry small,.navbar .logout-btn {flex-shrink:0}
+@media (max-width:680px) {
+    .navbar:has(.fos-brand) {flex-wrap:nowrap;gap:8px;padding:0 12px}
+    .navbar .fos-brand {flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+    .navbar .fos-version {font-size:11px}
+    .navbar .navbar-left:has(.fos-brand) {gap:6px}
+    .navbar .navbar-left:has(.fos-brand) .sidebar-toggle {margin-right:2px}
+    .navbar .navbar-right {gap:7px}
+    .navbar .navbar-user.profile-entry {padding:7px 8px}
+    .navbar .logout-btn {padding:7px 10px}
+}
+.fos-release-dialog,.fos-release-page {
+    font-size:15px;line-height:1.5;color:#18253a;background:#fff;
+    border-radius:18px;border:1px solid #e1e8f0;box-sizing:border-box;
+    overflow-wrap:anywhere; text-align:left;
+}
+.fos-release-page {max-width:700px;margin:0 auto;padding:clamp(16px,4vw,32px)}
+.fos-release-page h1 {margin:0 0 22px;font-size:1.35rem}
+.fos-release-dialog {
+    padding:0;width:min(560px,calc(100vw - 24px));max-width:none;
+    max-height:90vh;max-height:90dvh;margin:auto;overflow:hidden;
+    box-shadow:0 24px 80px #0f172a40;
+}
+.fos-release-dialog[open] {display:flex;flex-direction:column}
+.fos-release-dialog::backdrop {background:#0b152a8c}
+.fos-release-dialog header {
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 16px 10px 24px;border-bottom:1px solid #e3eaf1;
+}
+.fos-release-dialog header h2 {font-size:1.06rem;margin:0;font-weight:650}
+.fos-release-dialog .fos-release-close {
+    display:grid;place-items:center;cursor:pointer;border:none;background:#eef2f7;
+    color:#34445c;font:400 25px/1 sans-serif;width:38px;height:38px;
+    padding:0;border-radius:11px;
+}
+.fos-release-close:focus-visible,.fos-release-button:focus-visible {outline:2px solid #2563eb;outline-offset:2px}
+.fos-release-scroll {padding:22px 24px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.fos-release-meta {display:flex;align-items:center;gap:12px;color:#52637b;font-size:.84rem}
+.fos-release-meta span {
+    display:inline-block;padding:4px 11px;background:var(--personal-soft,#eff6ff);
+    color:var(--personal-accent,#1d4ed8);font-weight:650;border-radius:9px;
+}
+.fos-releases h2 {font-size:1.36rem;line-height:1.25;font-weight:700;margin:16px 0 8px}
+.fos-releases p {color:#465873;margin:0}
+.fos-releases ul {padding:0;margin:20px 0 0;list-style:none}
+.fos-releases li {padding-left:18px;margin:0 0 15px;position:relative}
+.fos-releases li::before {
+    content:"";width:7px;height:7px;border-radius:50%;position:absolute;
+    left:0;top:.52em;background:var(--personal-accent,#2563eb);
+}
+.fos-releases li strong {display:block;margin-bottom:3px}
+.fos-releases li:last-child {margin:0}
+.fos-read-end {height:1px}
+.fos-releases h3 {margin:22px 0 8px;font-size:1rem}
+.fos-releases summary {cursor:pointer;padding:12px 0;border-top:1px solid #e1e8f0;font-weight:600}
+.fos-read-status:not(:empty) {margin-top:10px;color:#9f2631}
+.fos-release-page .btn-secondary,.fos-releases .fos-release-button {margin-top:18px}
+.fos-releases .fos-release-button {border:0;border-radius:10px;background:var(--personal-accent,#2563eb);color:#fff;padding:11px 16px;cursor:pointer}
+.fos-releases .fos-release-button[hidden] {display:none}
+@media(max-width:480px) {
+    .fos-release-scroll {padding:16px}
+    .fos-release-dialog header {padding:8px 12px 8px 16px}
+    .fos-releases h2 {font-size:1.17rem}
+    .fos-releases {font-size:14px}
+}

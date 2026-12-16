@@ -7,9 +7,15 @@
             ☰
         </button>
 
-        <span class="navbar-logo">
-            FactoryOS
-        </span>
+        {% if factoryos_version %}
+        <a class="fos-brand" href="{{ url_for('profile.patch_notes') }}" id="fos-version-link"
+           title="Patch Notes öffnen" aria-label="FactoryOS Version {{ factoryos_version }} · Patch Notes{% if patch_notes_unread %} · Neues Update{% endif %}">
+            <span class="navbar-logo">FactoryOS</span>
+            <span class="fos-version">v{{ factoryos_version }}{% if patch_notes_unread %}<span class="fos-unread" aria-hidden="true"></span>{% endif %}</span>
+        </a>
+        {% else %}
+        <span class="navbar-logo">FactoryOS</span>
+        {% endif %}
 
     </div>
 

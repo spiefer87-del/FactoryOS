@@ -4,7 +4,9 @@ from flask_login import current_user, login_required, logout_user
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 from factoryos.extensions import db
-from .service import DEFAULTS, all_preferences, save_preferences, PreferenceConflict
+from .models import UserPreference
+from .releases import RELEASES
+from .service import DEFAULTS, all_preferences, preference_records, save_preferences, PreferenceConflict
 
 bp = Blueprint("profile", __name__, url_prefix="/profile")
 
@@ -32,9 +34,16 @@ def csrf_valid(value):
 def preference_context():
     if not current_user.is_authenticated or not current_user.active:
         return {"ui_preferences_boot": None}
-    return {"ui_preferences_boot": {"user_id": current_user.id, "csrf": csrf_token(),
+    records = preference_records(current_user.id)
+    receipt = records.get("patch_notes")
+    version = RELEASES[0]["version"]
+    return {
+        "factoryos_version": version,
+        "patch_notes_unread": not receipt or receipt.values.get("last_read") != version,
+        "ui_preferences_boot": {"user_id": current_user.id, "csrf": csrf_token(),
             "url": url_for("profile.preferences", section="SECTION"),
-            "sections": all_preferences(current_user.id)}}
+            "sections": all_preferences(current_user.id, records=records)},
+    }
 
 
 @bp.route("/", methods=["GET", "POST"])
@@ -118,3 +127,45 @@ def preferences(section):
         db.session.rollback()
         return jsonify(error=str(exc)), 400
     return jsonify(result), 200, {"Cache-Control": "private, no-store"}
+
+
+@bp.route("/patch-notes", methods=["GET", "POST"])
+@login_required
+def patch_notes():
+    if request.method == "GET":
+        template = "profile/_release_list.html" if request.args.get("dialog") == "1" else "profile/patch_notes.html"
+        return render_template(template, releases=RELEASES)
+
+    wants_json = request.accept_mimetypes.best == "application/json"
+
+    def failure(message, code):
+        if wants_json:
+            return jsonify(error=message), code
+        return render_template("profile/patch_notes.html", releases=RELEASES, read_error=message), code
+
+    if (not csrf_valid(request.form.get("csrf_token")) or
+            request.form.get("account_id") != str(current_user.id)):
+        return failure("Die Anmeldung hat sich geändert. Bitte die Seite neu laden.", 403)
+    version = RELEASES[0]["version"]
+    if request.form.get("version") != version:
+        return failure("Es gibt ein neueres Update. Bitte die Patch Notes erneut öffnen.", 409)
+
+    # Keep read receipts separate from editable preferences. The version column
+    # already guards concurrent updates. Two devices reading the same release agree.
+    key = (current_user.id, "patch_notes")
+    receipt = db.session.get(UserPreference, key)
+    if not receipt or receipt.values.get("last_read") != version:
+        if not receipt:
+            receipt = UserPreference(user_id=current_user.id, section="patch_notes")
+            db.session.add(receipt)
+        receipt.values = {"last_read": version}
+        try:
+            db.session.commit()
+        except (IntegrityError, StaleDataError):
+            db.session.rollback()
+            saved = db.session.get(UserPreference, key)
+            if not saved or saved.values.get("last_read") != version:
+                return failure("Lesestand konnte nicht gespeichert werden. Bitte erneut versuchen.", 409)
+    if wants_json:
+        return jsonify(read=version)
+    return redirect(url_for("profile.patch_notes"), code=303)

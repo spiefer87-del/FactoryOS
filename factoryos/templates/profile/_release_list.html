@@ -1,0 +1,33 @@
+<div class="fos-releases" data-release="{{ factoryos_version }}" data-account="{{ current_user.id }}">
+    {% set current = releases[0] %}
+    <article>
+        <div class="fos-release-meta"><span>Version {{ current.version }}</span> {{ current.date }}</div>
+        <h2>{{ current.title }}</h2>
+        <p>{{ current.summary }}</p>
+        <ul>
+            {% for title, body in current.changes %}
+            <li><strong>{{ title }}</strong><p>{{ body }}</p></li>
+            {% endfor %}
+        </ul>
+        <div class="fos-read-end" aria-hidden="true"></div>
+    </article>
+    {% if patch_notes_unread %}
+    <form method="post" action="{{ url_for('profile.patch_notes') }}" data-read-release>
+        <input type="hidden" name="csrf_token" value="{{ ui_preferences_boot.csrf }}">
+        <input type="hidden" name="account_id" value="{{ current_user.id }}">
+        <input type="hidden" name="version" value="{{ current.version }}">
+        <button type="submit" class="fos-release-button">Als gelesen markieren</button>
+    </form>
+    {% endif %}
+    <div role="status" class="fos-read-status">{{ read_error|default('') }}</div>
+    {% if releases|length > 1 %}
+    <h3>Frühere Versionen</h3>
+    {% for entry in releases[1:] %}
+    <details>
+        <summary>v{{ entry.version }} · {{ entry.title }}</summary>
+        <p>{{ entry.date }} · {{ entry.summary }}</p>
+        <ul>{% for title, body in entry.changes %}<li><strong>{{ title }}</strong><p>{{ body }}</p></li>{% endfor %}</ul>
+    </details>
+    {% endfor %}
+    {% endif %}
+</div>

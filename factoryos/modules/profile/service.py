@@ -26,8 +26,13 @@ def packed(record, section, user_id=None):
     return {"values": values, "version": record.version if record else 0}
 
 
-def all_preferences(user_id):
-    records = {r.section: r for r in UserPreference.query.filter_by(user_id=user_id).all()}
+def preference_records(user_id):
+    return {r.section: r for r in UserPreference.query.filter_by(user_id=user_id).all()}
+
+
+def all_preferences(user_id, *, records=None):
+    if records is None:
+        records = preference_records(user_id)
     return {key: packed(records.get(key), key,user_id) for key in DEFAULTS}
 
 

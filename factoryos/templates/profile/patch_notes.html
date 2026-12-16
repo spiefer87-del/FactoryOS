@@ -1,0 +1,8 @@
+{% extends 'layout/base.html' %}
+{% block content %}
+<section class="fos-release-page">
+    <h1>Patch Notes</h1>
+    {% include 'profile/_release_list.html' %}
+    <a class="btn-secondary" href="{{ url_for('core.home') }}">Zum Dashboard</a>
+</section>
+{% endblock %}

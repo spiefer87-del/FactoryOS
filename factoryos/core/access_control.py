@@ -19,7 +19,7 @@ READ = {
 }
 EXPLICIT = {
     'booking_review.repair':'ADMIN',
-    'core.dashboard_customize':'LOGIN',
+    'core.dashboard_customize':'LOGIN', 'profile.patch_notes':'LOGIN',
     "admin_users.list_users": "users.view", "admin_users.create_user": "users.create",
     "admin_users.edit_user": "users.edit", "admin_users.delete_user": "users.delete",
     "tools.spare_part": "tools.edit",
