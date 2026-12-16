@@ -157,8 +157,11 @@ def get_machine_timeline(horizon_key="24h", now=None, range_start=None, range_en
     else:
         horizon_key = horizon_key if horizon_key in HORIZONS else "24h"
         horizon = HORIZONS[horizon_key]
-        range_start = now - horizon["past"]
-        range_end = now + horizon["future"]
+        # A navigation link fixes only the window, never the live machine clock.
+        if range_start is None:
+            range_start = now - horizon["past"]
+        range_end = range_start + (horizon["past"] + horizon["future"])
+        validate_timeline_range(range_start, range_end)
         tick_step=horizon["tick"]
     calendar_settings = get_or_create_calendar_settings()
     calendar_exceptions = get_calendar_exceptions()

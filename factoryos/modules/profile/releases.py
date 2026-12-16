@@ -5,6 +5,18 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.4",
+        "date": "16.12.2026",
+        "title": "In der Maschinen-Timeline blättern",
+        "summary": "Mit den Pfeilen neben dem Zeitraum springt ihr direkt zum vorherigen oder nächsten Zeitfenster.",
+        "changes": (
+            ("Schrittweite wie ausgewählt",
+             "Bei 7 Tagen springt ihr eine Woche, bei 1 Stunde genau eine Stunde. Auch ein eigener Zeitraum lässt sich um seine gesamte Länge verschieben."),
+            ("Zurück zu jetzt",
+             "Mit „Zurück zu jetzt“ seht ihr wieder die aktuelle Zeit. Bei festen Zeiträumen bleibt eure Auswahl erhalten. Der Maschinenstatus zeigt beim Blättern weiterhin den aktuellen Stand."),
+        ),
+    },
+    {
         "version": "1.3",
         "date": "16.12.2026",
         "title": "Verfügbarkeit in der Auftragsplanung",

@@ -2,11 +2,21 @@
 {% from 'production/booking/order_quantity_hint.html' import order_quantity_hint with context %}
 
 {% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='20261216-status') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='20261216-v14') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/machine_control.css') }}">
 <script src="{{ url_for('static',filename='js/machine_control.js') }}" defer></script>
-<script src="{{ url_for('static',filename='js/timeline_range.js') }}" defer></script>
+<script src="{{ url_for('static',filename='js/timeline_range.js',v='20261216-v14') }}" defer></script>
 {% endblock %}
+
+{% macro step_link(url, side, title) %}
+    <a class="timeline-step timeline-step-{{ side }}" {% if url %}href="{{ url }}"{% else %}aria-disabled="true"{% endif %}
+       aria-label="{{ title }}" title="{{ title }}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="{{ 'M15 5l-7 7 7 7' if side == 'prev' else 'M9 5l7 7-7 7' }}"/>
+        </svg>
+    </a>
+{% endmacro %}
 
 {% block content %}
 <div class="booking-page">
@@ -62,39 +72,45 @@
         </div>
     </div>
 
-    <section class="booking-panel" aria-labelledby="timeline-heading">
+    <section class="booking-panel" id="timeline" aria-labelledby="timeline-heading">
         <div class="booking-toolbar">
             <div>
                 <h2 id="timeline-heading">Maschinen-Timeline</h2>
-                <p>
-                    Stand {{ local_label(now) }} · Anzeige:
-                    {{ local_label(range_start) }} bis {{ local_label(range_end) }}
+                <p class="timeline-window">
+                    <span>{{ local_label(range_start) }}</span> bis <span>{{ local_label(range_end) }}</span>
                 </p>
+                <p>Stand {{ local_label(now) }}</p>
                 <p class="calendar-summary-line">
                     Produktionskalender: {{ calendar_summary }}
                 </p>
             </div>
-            <form method="get" class="booking-horizon-form timeline-range-form" id="timeline-range-form">
+            <form method="get" action="{{ url_for('production.booking_dashboard', _anchor='timeline') }}"
+                  class="booking-horizon-form timeline-range-form" id="timeline-range-form">
+                {% set span_label = horizons[selected_horizon].label if selected_horizon in horizons else 'Ein Zeitfenster' %}
                 <label for="zeitraum">Zeitraum</label>
-                <select id="zeitraum" name="zeitraum">
-                    {% for key, option in horizons.items() %}
-                    <option value="{{ key }}" {% if key == selected_horizon %}selected{% endif %}>
-                        {{ option.label }}
-                    </option>
-                    {% endfor %}
-                    <option value="custom" {% if selected_horizon=='custom' %}selected{% endif %}>Eigener Zeitraum</option>
-                </select>
+                <div class="timeline-navigator">
+                    {{ step_link(previous_url, 'prev', span_label ~ ' zurück') }}
+                    <select id="zeitraum" name="zeitraum">
+                        {% for key, option in horizons.items() %}
+                        <option value="{{ key }}" {% if key == selected_horizon %}selected{% endif %}>
+                            {{ option.label }}
+                        </option>
+                        {% endfor %}
+                        <option value="custom" {% if selected_horizon=='custom' %}selected{% endif %}>Eigener Zeitraum</option>
+                    </select>
+                    {{ step_link(next_url, 'next', span_label ~ ' vor') }}
+                </div>
                 <fieldset id="timeline-custom-fields"><legend>Von bis · Europe/Berlin</legend>
-                    <label for="timeline-von">Von<input type="datetime-local" id="timeline-von" name="von" step="60" value="{{ custom_start }}"></label>
-                    <label for="timeline-bis">Bis<input type="datetime-local" id="timeline-bis" name="bis" step="60" value="{{ custom_end }}"></label>
+                    <label for="timeline-von">Von<input type="datetime-local" id="timeline-von" name="von" step="1" value="{{ custom_fields.get('von', '') }}"></label>
+                    <label for="timeline-bis">Bis<input type="datetime-local" id="timeline-bis" name="bis" step="1" value="{{ custom_fields.get('bis', '') }}"></label>
                     <p>Mindestens 1 Minute, höchstens 366 Tage.</p>
                     <details><summary>Doppelte Stunde bei Zeitumstellung</summary>
-                      <label>Beginn<select name="von_fold"><option value="">Automatisch (eindeutige Uhrzeit)</option><option value="0" {% if request.args.get('von_fold')=='0' %}selected{% endif %}>Erste Stunde (Sommerzeit)</option><option value="1" {% if request.args.get('von_fold')=='1' %}selected{% endif %}>Zweite Stunde (Winterzeit)</option></select></label>
-                      <label>Ende<select name="bis_fold"><option value="">Automatisch (eindeutige Uhrzeit)</option><option value="0" {% if request.args.get('bis_fold')=='0' %}selected{% endif %}>Erste Stunde (Sommerzeit)</option><option value="1" {% if request.args.get('bis_fold')=='1' %}selected{% endif %}>Zweite Stunde (Winterzeit)</option></select></label>
+                      <label>Beginn<select name="von_fold"><option value="">Automatisch (eindeutige Uhrzeit)</option><option value="0" {% if custom_fields.get('von_fold')=='0' %}selected{% endif %}>Erste Stunde (Sommerzeit)</option><option value="1" {% if custom_fields.get('von_fold')=='1' %}selected{% endif %}>Zweite Stunde (Winterzeit)</option></select></label>
+                      <label>Ende<select name="bis_fold"><option value="">Automatisch (eindeutige Uhrzeit)</option><option value="0" {% if custom_fields.get('bis_fold')=='0' %}selected{% endif %}>Erste Stunde (Sommerzeit)</option><option value="1" {% if custom_fields.get('bis_fold')=='1' %}selected{% endif %}>Zweite Stunde (Winterzeit)</option></select></label>
                     </details>
                 </fieldset>
-                <button class="btn-secondary" type="submit">Zeitraum anzeigen</button>
-                <a href="{{ url_for('production.booking_dashboard') }}" class="btn-secondary">Zurück zu jetzt</a>
+                <button class="btn-primary" type="submit">Zeitraum anzeigen</button>
+                <a href="{{ url_for('production.booking_dashboard', zeitraum=selected_horizon if selected_horizon in horizons else '24h', _anchor='timeline') }}" class="btn-secondary">Zurück zu jetzt</a>
             </form>
         </div>
         {% if range_error %}<p class="timeline-range-error" role="alert">{{ range_error }}</p>{% endif %}

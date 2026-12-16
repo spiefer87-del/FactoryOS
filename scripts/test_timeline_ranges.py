@@ -1,5 +1,6 @@
 """Window selection is read-only and independent of live machine controls."""
 import runpy
+from flask import template_rendered
 from pathlib import Path
 from datetime import datetime,timedelta
 ROOT=Path(__file__).resolve().parents[1]
@@ -79,5 +80,53 @@ with app.app_context():
     assert client.get("/production/booking?zeitraum=custom").status_code==400
     assert client.get("/production/booking?zeitraum=invalid").status_code==200
     assert app.test_client().get("/production/booking?zeitraum=30d").status_code==302
+    # Follow the same URLs as the arrows. Compare original UTC instants, not
+    # minute-rounded labels, even if the request clock has advanced.
+    def window(url, **args):
+        seen = []
+        def capture(sender, template, context, **extra):
+            seen.append(context)
+        with template_rendered.connected_to(capture, app):
+            response = client.get(url, query_string=args or None)
+        assert response.status_code == 200
+        view = seen[-1]
+        for direction in ('previous_url', 'next_url'):
+            if view[direction]:
+                assert view[direction].endswith('#timeline')
+                assert view[direction].replace('&', '&amp;') in response.text
+        return view
+
+    path = '/production/booking'
+    for key, option in HORIZONS.items():
+        first = window(path, zeitraum=key)
+        span = option['past'] + option['future']
+        left = window(first['previous_url'])
+        assert left['range_end'] == first['range_start']
+        assert left['range_start'] == first['range_start'] - span
+        back = window(left['next_url'])
+        assert back['range_start'] == first['range_start'] and back['range_end'] == first['range_end']
+        right = window(back['next_url'])
+        assert right['range_start'] == first['range_end']
+        assert right['range_end'] == first['range_end'] + span
+        for shifted in (left, back, right):
+            assert shifted['selected_horizon'] == shifted['horizon_key'] == key
+            assert shifted['now'] >= first['now']
+        assert not left['show_now'] and not right['show_now']
+
+    # Both occurrences of 02:30 are unambiguous in the generated custom links.
+    autumn = window(path, zeitraum='custom', von='2026-10-25T01:30', bis='2026-10-25T02:30', bis_fold='0')
+    repeated = window(autumn['next_url'])
+    assert repeated['custom_fields']['von_fold'] == '0' and repeated['custom_fields']['bis_fold'] == '1'
+    assert repeated['range_start'] == autumn['range_end']
+    assert repeated['range_end'] - repeated['range_start'] == timedelta(hours=1)
+    assert window(repeated['previous_url'])['range_start'] == autumn['range_start']
+    spring = window(path, zeitraum='custom', von='2026-03-29T00:15:12', bis='2026-03-29T01:30:25')
+    later = window(spring['next_url'])
+    assert later['custom_fields']['bis'] == '2026-03-29T03:45:38'
+    assert window(later['previous_url'])['range_start'] == spring['range_start']
+    assert not window(path, zeitraum='7d', start_utc='1970-01-01T00:00:00')['previous_url']
+    assert not window(path, zeitraum='1h', start_utc='2100-12-31T22:30:00')['next_url']
+    for bad in ('invalid', '9999-12-31', '2026-12-16T00:00:00+01:00', '2100-12-31T23:59:59'):
+        assert client.get(path, query_string=dict(zeitraum='7d', start_utc=bad)).status_code == 400
     assert counts()==before
 print("PASS: 1h/8h/24h/3d/7d/30d windows; local custom range and DST validation; current state independent of history; future forecasts clipped, no future actuals or ghost bars; conditional now marker; adaptive ticks; invalid inputs preserved; no bookings/quantities/audit writes.")
