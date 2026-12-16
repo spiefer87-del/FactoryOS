@@ -607,13 +607,6 @@
     background: #db2777;
 }
 
-.booking-scroll-hint {
-    display: none;
-    margin: 0 0 8px;
-    color: #64748b;
-    font-size: .78rem;
-}
-
 .timeline-scroll {
     overflow-x: auto;
     border: 1px solid #e2e8f0;
@@ -1014,9 +1007,6 @@
         flex: 1;
     }
 
-    .booking-scroll-hint {
-        display: block;
-    }
 
     .timeline-board {
         min-width: 930px;
@@ -1191,4 +1181,36 @@
     .timeline-navigator { width: 100%; }
     .timeline-range-form > .btn-secondary,
     .timeline-range-form > .btn-primary { flex: 1 1 auto; }
+}
+
+/* Keep the viewport fixed while replacing the timeline and current status. */
+#booking-live { overflow-anchor: none; }
+#timeline .booking-toolbar > div:first-child { flex: 1 1 390px; min-width: 0; }
+#timeline .booking-toolbar { align-items: flex-start; }
+#timeline .timeline-range-form { margin-top: 9px; }
+#timeline .timeline-legend { margin-top: 8px; }
+#timeline .timeline-legend summary {
+    width: fit-content;
+    padding: 10px 12px;
+    cursor: pointer;
+    border-radius: 10px;
+    color: var(--personal-accent, #2563eb);
+    font-weight: 600;
+    font-size: .9rem;
+}
+#timeline .timeline-legend summary:hover,
+#timeline .timeline-legend[open] summary { background: var(--personal-soft, #eff6ff); }
+#timeline .timeline-legend .booking-legend { margin: 8px 0 0; }
+#booking-live[aria-busy="true"] .timeline-step { cursor: progress; }
+@media (max-width: 700px) {
+    #timeline .booking-toolbar > div:first-child { flex: none; }
+    #timeline .booking-toolbar { align-items: stretch; gap: 12px; }
+    #timeline .timeline-range-form { margin-top: 0; }
+}
+#timeline-announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }

@@ -3,7 +3,10 @@
   const dialog=document.getElementById('machine-control-dialog');
   if(dialog){
     const frame=dialog.querySelector('iframe');let changed=false;
-    document.querySelectorAll('[data-machine-control-url]').forEach(button=>button.addEventListener('click',()=>{
+    // Buttons may be replaced when a different timeline window is loaded.
+    document.addEventListener('click',event=>{
+      const button=event.target.closest('[data-machine-control-url]');
+      if(!button || button.disabled)return;
       const url=new URL(button.dataset.machineControlUrl,location.origin);
       if(url.origin!==location.origin)return;
       if(!dialog.showModal){location.href=url.href;return;}
@@ -11,7 +14,7 @@
       const fullscreen=new URL(url);fullscreen.searchParams.delete('embedded');
       dialog.querySelector('[data-control-fullscreen]').href=fullscreen.href;
       dialog.showModal();
-    }));
+    });
     dialog.querySelector('[data-control-close]').addEventListener('click',()=>dialog.close());
     dialog.addEventListener('close',()=>{frame.src='about:blank';if(changed)location.reload();});
     window.addEventListener('message',event=>{

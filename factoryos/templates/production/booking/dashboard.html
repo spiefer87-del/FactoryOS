@@ -1,11 +1,14 @@
 {% extends "layout/base.html" %}
 {% from 'production/booking/order_quantity_hint.html' import order_quantity_hint with context %}
 
+{% from 'components/info_heading.html' import info_heading %}
+
 {% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='20261216-v14') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/info_heading.css', v='1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='20261216-v141') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/machine_control.css') }}">
-<script src="{{ url_for('static',filename='js/machine_control.js') }}" defer></script>
-<script src="{{ url_for('static',filename='js/timeline_range.js',v='20261216-v14') }}" defer></script>
+<script src="{{ url_for('static',filename='js/machine_control.js',v='20261216-v141') }}" defer></script>
+<script src="{{ url_for('static',filename='js/timeline_range.js',v='20261216-v141') }}" defer></script>
 {% endblock %}
 
 {% macro step_link(url, side, title) %}
@@ -44,7 +47,8 @@
         </div>
     </div>
 
-    <p class="booking-scroll-hint">Kennzahlen und Bedienung zeigen immer den aktuellen Maschinenstand – unabhängig vom gewählten Zeitraum.</p>
+    <span id="timeline-announcement" role="status" aria-atomic="true"></span>
+    <div id="booking-live" data-account="{{ current_user.id }}">
     <div class="booking-kpis" aria-label="Aktueller Maschinenstatus">
         <div class="booking-kpi">
             <span class="booking-kpi-label">Maschinen</span>
@@ -75,14 +79,16 @@
     <section class="booking-panel" id="timeline" aria-labelledby="timeline-heading">
         <div class="booking-toolbar">
             <div>
-                <h2 id="timeline-heading">Maschinen-Timeline</h2>
+                {% call info_heading('timeline-heading', 'Maschinen-Timeline') %}
+                    <p><strong>Produktionskalender</strong> · {{ calendar_summary }}</p>
+                    <p>Alle Zeiten beziehen sich auf Europe/Berlin (CET/CEST). Vergangene Balken zeigen Buchungen. Blau gestrichelte Balken zeigen gespeicherte Auftragsreihenfolgen (Planversion {{ planning_version }}). Diese Aufträge sind noch nicht gestartet.</p>
+                    <p>Kennzahlen und Bedienung zeigen immer den aktuellen Maschinenstand. Auf kleinen Bildschirmen kannst du die Timeline seitlich verschieben.</p>
+                    {% if not show_now %}<p>„Jetzt“ liegt außerhalb des angezeigten Zeitraums.</p>{% endif %}
+                {% endcall %}
                 <p class="timeline-window">
                     <span>{{ local_label(range_start) }}</span> bis <span>{{ local_label(range_end) }}</span>
                 </p>
                 <p>Stand {{ local_label(now) }}</p>
-                <p class="calendar-summary-line">
-                    Produktionskalender: {{ calendar_summary }}
-                </p>
             </div>
             <form method="get" action="{{ url_for('production.booking_dashboard', _anchor='timeline') }}"
                   class="booking-horizon-form timeline-range-form" id="timeline-range-form">
@@ -110,34 +116,14 @@
                     </details>
                 </fieldset>
                 <button class="btn-primary" type="submit">Zeitraum anzeigen</button>
-                <a href="{{ url_for('production.booking_dashboard', zeitraum=selected_horizon if selected_horizon in horizons else '24h', _anchor='timeline') }}" class="btn-secondary">Zurück zu jetzt</a>
+                <a href="{{ url_for('production.booking_dashboard', zeitraum=selected_horizon if selected_horizon in horizons else '24h', _anchor='timeline') }}" class="btn-secondary timeline-now-link">Zurück zu jetzt</a>
             </form>
         </div>
+        <p class="timeline-range-error" role="alert" data-timeline-error hidden></p>
         {% if range_error %}<p class="timeline-range-error" role="alert">{{ range_error }}</p>{% endif %}
-        <p class="calendar-summary-line">Zeitachse und Eingaben: Europe/Berlin (CET/CEST). Vergangene Balken sind Buchungen. Blau gestrichelte Balken zeigen die gespeicherten Auftragsreihenfolgen (Planversion {{ planning_version }}), nicht gestartete Produktion.</p>
         {% if planning_blocked %}<p class="timeline-range-error">{{ planning_blocked }} Planeintrag/Einträge ohne belastbaren Termin. Bitte in der <a href="{{ url_for('production.planning') }}">Auftragsplanung</a> prüfen.</p>{% endif %}
-        {% if not show_now %}<p class="booking-scroll-hint">„Jetzt“ liegt außerhalb des angezeigten Zeitraums. Aktuelle Zustände findest du unterhalb der Timeline.</p>{% endif %}
-
-        <div class="booking-legend" aria-label="Legende">
-            <span><i class="legend-swatch production"></i>Produktion</span>
-            <span><i class="legend-swatch setup"></i>Rüsten</span>
-            <span><i class="legend-swatch downtime"></i>Störung</span>
-            <span><i class="legend-swatch pause"></i>Pause</span>
-            <span><i class="legend-swatch free"></i>Ohne aktive Tätigkeit</span>
-            <span><i class="legend-swatch waiting"></i>Gerüstet · ohne Produktion</span>
-            <span><i class="legend-swatch forecast"></i>Prognose</span>
-            <span><i class="legend-swatch runtime-overrun"></i>Gebuchte Zeit über Soll</span>
-            <span><i class="legend-nominal"></i>Soll-Grenze</span>
-            <span><i class="legend-swatch" style="background:#b91c1c"></i>Sollzeit überschritten / langsamerer Sollvergleich</span>
-            <span><i class="legend-swatch" style="background:#b45309"></i>Sollende erreicht / schnellerer Sollvergleich · prüfen</span>
-            <span><i class="legend-swatch planned-production"></i>Geplanter Auftrag</span>
-            <span><i class="legend-swatch planned-setup"></i>Geplantes Rüsten</span>
-            <span><i class="legend-swatch non-working"></i>Produktionsfrei</span>
-            <span><i class="legend-now"></i>Jetzt</span>
-        </div>
 
         {% if lanes %}
-        <p class="booking-scroll-hint">Auf kleinen Bildschirmen die Timeline seitlich verschieben.</p>
         <div class="timeline-scroll" tabindex="0" aria-label="Horizontale Maschinen-Timeline">
             <div class="timeline-board" style="--timeline-track-width: {{ track_width }}px;">
                 <div class="timeline-row timeline-axis-row">
@@ -240,6 +226,26 @@
                 {% endfor %}
             </div>
         </div>
+        <details class="timeline-legend" id="timeline-legend">
+            <summary>Legende</summary>
+            <div class="booking-legend" aria-label="Legende">
+                <span><i class="legend-swatch production"></i>Produktion</span>
+                <span><i class="legend-swatch setup"></i>Rüsten</span>
+                <span><i class="legend-swatch downtime"></i>Störung</span>
+                <span><i class="legend-swatch pause"></i>Pause</span>
+                <span><i class="legend-swatch free"></i>Ohne aktive Tätigkeit</span>
+                <span><i class="legend-swatch waiting"></i>Gerüstet · ohne Produktion</span>
+                <span><i class="legend-swatch forecast"></i>Prognose</span>
+                <span><i class="legend-swatch runtime-overrun"></i>Gebuchte Zeit über Soll</span>
+                <span><i class="legend-nominal"></i>Soll-Grenze</span>
+                <span><i class="legend-swatch" style="background:#b91c1c"></i>Sollzeit überschritten / langsamerer Sollvergleich</span>
+                <span><i class="legend-swatch" style="background:#b45309"></i>Sollende erreicht / schnellerer Sollvergleich · prüfen</span>
+                <span><i class="legend-swatch planned-production"></i>Geplanter Auftrag</span>
+                <span><i class="legend-swatch planned-setup"></i>Geplantes Rüsten</span>
+                <span><i class="legend-swatch non-working"></i>Produktionsfrei</span>
+                <span><i class="legend-now"></i>Jetzt</span>
+            </div>
+        </details>
         {% else %}
         <div class="booking-empty-state">
             <strong>Noch keine Maschinen angelegt</strong>
@@ -326,6 +332,8 @@
         </div>
     </section>
     {% endif %}
+
+    </div>{# booking-live #}
 
     <div class="forecast-note">
         <strong>Hinweis zur Fertigstellungsprognose:</strong>

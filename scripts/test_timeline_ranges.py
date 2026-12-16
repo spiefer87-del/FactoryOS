@@ -73,7 +73,10 @@ with app.app_context():
     assert response.status_code==200 and 'data-now-marker' not in html
     assert 'value="custom" selected' in html and 'id="machine-control-dialog"' in html
     assert "Live-Stand jetzt" in html and 'name="von"' in html and 'name="bis"' in html
-    assert "Europe/Berlin" in html and "Auftragsreihenfolgen" in html
+    info = html.split('<details id="timeline-heading-info" class="fos-info">', 1)[1].split('</details>', 1)[0]
+    assert "Produktionskalender" in info and "Europe/Berlin" in info and "Auftragsreihenfolgen" in info
+    legend = html.index('<details class="timeline-legend" id="timeline-legend">')
+    assert html.index('class="timeline-scroll"') < legend < html.index('id="current-heading"')
     response=client.get("/production/booking",query_string={"zeitraum":"custom","von":"2026-11-02T12:00","bis":"2026-11-01T12:00"})
     assert response.status_code==400 and "Eingabe korrigieren" in response.get_data(as_text=True)
     assert 'value="2026-11-02T12:00"' in response.get_data(as_text=True)

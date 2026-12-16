@@ -1,0 +1,26 @@
+.fos-info-heading { display: flow-root; }
+.fos-info-heading > h2 { float: left; margin: 0; line-height: 34px; }
+.fos-info-heading > .fos-info > summary {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 34px;
+    list-style: none;
+    cursor: pointer;
+    border-radius: 12px;
+    color: var(--personal-accent, #2563eb);
+}
+.fos-info > summary::-webkit-details-marker { display: none; }
+.fos-info[open] > summary, .fos-info > summary:hover { background: var(--personal-soft, #eff6ff); }
+.fos-info > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.fos-info-body {
+    clear: both;
+    padding: 12px 14px;
+    margin: 8px 0;
+    border-radius: 12px;
+    background: var(--personal-soft, #eff6ff);
+    color: #23344c;
+    line-height: 1.5;
+}
+.fos-info-heading .fos-info-body p { font-size: .88rem; color: inherit; margin: 0; }
+.fos-info-heading .fos-info-body p + p { margin-top: 6px; }

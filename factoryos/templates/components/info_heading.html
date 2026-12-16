@@ -1,0 +1,16 @@
+{# Reusable section heading with optional help, works without JavaScript. #}
+{% macro info_heading(id, title) %}
+<div class="fos-info-heading">
+    <h2 id="{{ id }}">{{ title }}</h2>
+    <details id="{{ id }}-info" class="fos-info">
+        <summary aria-label="Informationen zu {{ title }}" title="Informationen zu {{ title }}">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"/>
+                <path d="M12 11v5M12 7.6v.2"/>
+            </svg>
+        </summary>
+        <div class="fos-info-body">{{ caller() }}</div>
+    </details>
+</div>
+{% endmacro %}

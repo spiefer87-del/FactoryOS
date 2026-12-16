@@ -5,6 +5,18 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.4.1",
+        "date": "16.12.2026",
+        "title": "Mehr Platz für die Maschinen-Timeline",
+        "summary": "Beim Blättern bleibt ihr an derselben Stelle auf der Seite.",
+        "changes": (
+            ("Zeitraum wechseln",
+             "Die Pfeile laden das nächste oder vorherige Zeitfenster direkt in der Ansicht. Die seitliche Scrollposition bleibt nach Möglichkeit erhalten."),
+            ("Informationen bei Bedarf",
+             "Das i neben der Überschrift zeigt den Produktionskalender und die Hinweise zur Zeitachse. Die Legende lässt sich unter der Timeline aufklappen."),
+        ),
+    },
+    {
         "version": "1.4",
         "date": "16.12.2026",
         "title": "In der Maschinen-Timeline blättern",
