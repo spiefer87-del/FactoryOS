@@ -5,6 +5,18 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.2",
+        "date": "16.12.2026",
+        "title": "Buchungsjournal und Maschinenstatus",
+        "summary": "In der Buchungsübersicht bleibt mehr Platz für die Zeitauswertung.",
+        "changes": (
+            ("Buchungsjournal aufklappen und sortieren",
+             "Öffnet das Journal unter der Auswertung. Ein Klick auf eine Spaltenüberschrift sortiert alle Treffer. Ein zweiter Klick kehrt die Reihenfolge um. Auf dem Handy gibt es dafür ein Auswahlmenü."),
+            ("Maschinenstatus vollständig lesbar",
+             "Unter „Aktueller Stand“ haben auch längere Hinweise wie „Keine aktive Tätigkeit · Werkzeugzustand ungeklärt“ Platz und verdecken die Maschinenbezeichnung nicht mehr."),
+        ),
+    },
+    {
         "version": "1.1",
         "date": "16.12.2026",
         "title": "Messmittelverwaltung für die QS",

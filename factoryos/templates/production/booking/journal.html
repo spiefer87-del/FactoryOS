@@ -1,9 +1,14 @@
 {% extends 'layout/base.html' %}
-{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='css/order_statistics.css',v='20261118-wait') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/booking_journal.css',v='20261118-wait') }}">{% endblock %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='css/order_statistics.css',v='20261118-wait') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/booking_journal.css',v='20261216-journal') }}">{% endblock %}
 {% block content %}<div class="order-statistics"><h1>Buchungsübersicht und Maschinenzeiten</h1>
 <p>Rüsten, Abrüsten, gerüstete Wartezeit und Produktion werden getrennt ausgewertet.</p>
 {% if error %}<p class="stats-warnings" role="alert">{{ error }}</p>{% endif %}
-<form method="get"><section><div class="stats-grid">
+<form method="get">
+{% if 'sort' in request.args %}
+<input type="hidden" name="sort" value="{{ page.sort }}">
+<input type="hidden" name="dir" value="{{ page.direction }}">
+{% endif %}
+<section><div class="stats-grid">
 <label>Suche nach Buchungs-ID, Auftrag, Maschine, Werkzeug oder Vorgang<input type="search" name="q" value="{{ search }}"></label>
 <label>Von (Europe/Berlin)<input type="date" name="von" value="{{ request.args.get('von','') }}"></label>
 <label>Bis einschließlich (Europe/Berlin)<input type="date" name="bis" value="{{ request.args.get('bis','') }}"></label>
@@ -15,11 +20,89 @@
 <div class="stats-grid">{% for card in summary.cards %}<div class="stats-kpi"><span>{{ card.label }}</span><strong>{{ duration(card.seconds) }}</strong></div>{% endfor %}</div>
 {% if summary.reasons %}<h3>Gerüstete Wartezeit nach Grund</h3><dl>{% for reason,seconds in summary.reasons %}<dt>{{ reason }}</dt><dd>{{ duration(seconds) }}</dd>{% endfor %}</dl>{% endif %}
 <p class="stats-note">Historische Werkzeugzustände stammen ausschließlich aus damaligen Nachweisen. Unbelegte Zustände und fehlende Wartegründe bleiben ausdrücklich ungeklärt bzw. nicht erfasst.</p></section>
-<p>{{ page.total }} Treffer · Seite {{ page.page }} von {{ page.pages or 1 }}</p>
-<div class="stats-scroll booking-journal-scroll"><table class="booking-journal-table"><thead><tr><th>Buchung</th><th>Maschine</th><th>Auftrag</th><th>Vorgang / Zustand</th><th>Werkzeug</th><th>Wartegrund / Nachweis</th><th>Start</th><th>Ende</th><th>Aktionen</th></tr></thead><tbody>
-{% for row in page.items %}{% set info=views.get(row.id) %}<tr><td data-label="Buchung">#{{ row.id }}</td><td data-label="Maschine">{{ row.machine.machine_no if row.machine else '—' }}</td><td data-label="Auftrag">{{ row.order.order_no if row.order else 'Ohne Auftragszuordnung' }}</td>
-<td data-label="Vorgang / Zustand">{{ info.label if info else {'PROD':'Produktion','MUSTER':'Musterung','RUEST':'Rüsten','ABRUEST':'Abrüsten','PAUSE':'Pause','STOERUNG':'Störung','WARTUNG':'Wartung','SONSTIG':'Sonstige Tätigkeit'}.get(row.process,row.process) }}{% if row.type=='STORNO' %} · Storniert{% endif %}</td>
-<td data-label="Werkzeug">{{ info.tool_no if info and info.tool_no else row.tool_no or '—' }}</td><td data-label="Wartegrund / Nachweis">{% if info %}{% if info.waiting %}<strong>{{ info.reason }}</strong>{% if info.note %}<p>{{ info.note }}</p>{% endif %}{% endif %}<small>{{ info.evidence }}</small>{% else %}{{ row.comment or '—' }}{% endif %}</td>
-<td data-label="Start">{{ local_label(row.start_time) }}</td><td data-label="Ende">{{ local_label(row.end_time) if row.end_time else 'Läuft' }}</td><td data-label="Aktionen"><a class="btn-secondary" href="{{ url_for('booking_review.detail',booking_id=row.id) }}">Prüfen</a>{% if is_system_admin() %} <a class="btn-secondary" href="{{ url_for('booking_review.repair',booking_id=row.id) }}">Admin-Reparatur / Löschen</a>{% endif %}</td></tr>
-{% else %}<tr><td colspan="9">Keine Buchungen gefunden.</td></tr>{% endfor %}</tbody></table></div>
-<div class="ui-actions">{% if page.has_prev %}<a class="btn-secondary" href="{{ url_for('booking_review.journal',page=page.prev_num,q=search,von=request.args.get('von'),bis=request.args.get('bis'),basis=basis) }}">← Zurück</a>{% endif %}{% if page.has_next %}<a class="btn-secondary" href="{{ url_for('booking_review.journal',page=page.next_num,q=search,von=request.args.get('von'),bis=request.args.get('bis'),basis=basis) }}">Weiter →</a>{% endif %}</div></div>{% endblock %}
+{% macro journal_link(column, direction, number=1) -%}
+{{ url_for('booking_review.journal', sort=column, dir=direction, page=number, _anchor='journal', **filters) }}
+{%- endmacro %}
+<details class="booking-journal" id="journal"{% if search or 'sort' in request.args or 'page' in request.args %} open{% endif %}>
+    <summary>
+        <strong>Buchungsjournal</strong>
+        <span class="journal-count">{{ page.total }} Treffer</span>
+        <span class="journal-toggle" aria-hidden="true"></span>
+    </summary>
+    {% if page.total %}
+    <form method="get" action="{{ url_for('booking_review.journal', _anchor='journal') }}" class="journal-mobile-sort">
+        {% for name, value in filters.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <label>Sortieren nach
+            <select name="sort">
+            {% for key, title in columns.items() %}
+                <option value="{{ key }}"{% if page.sort == key %} selected{% endif %}>{{ title }}</option>
+            {% endfor %}
+            </select>
+        </label>
+        <label>Reihenfolge
+            <select name="dir">
+                <option value="asc"{% if page.direction == 'asc' %} selected{% endif %}>Aufsteigend</option>
+                <option value="desc"{% if page.direction == 'desc' %} selected{% endif %}>Absteigend</option>
+            </select>
+        </label>
+        <button class="btn-primary" type="submit">Sortieren</button>
+    </form>
+    <div class="stats-scroll booking-journal-scroll" role="region" aria-label="Buchungsjournal" tabindex="0">
+        <table class="booking-journal-table" aria-label="Buchungen">
+            <thead><tr>
+                {% for key, title in columns.items() %}
+                {% set active = page.sort == key %}
+                {% set next_dir = 'desc' if active and page.direction == 'asc' else 'asc' %}
+                <th scope="col"{% if active %} aria-sort="{{ 'ascending' if page.direction == 'asc' else 'descending' }}"{% endif %}>
+                    <a class="journal-sort" href="{{ journal_link(key, next_dir) }}"
+                       aria-label="{{ title }} {{ 'aufsteigend' if next_dir == 'asc' else 'absteigend' }} sortieren">
+                        {{ title }} <span aria-hidden="true">{{ ('↑' if page.direction == 'asc' else '↓') if active else '↕' }}</span>
+                    </a>
+                </th>
+                {% endfor %}
+                <th scope="col">Aktionen</th>
+            </tr></thead>
+            <tbody>
+            {% for row in page.items %}
+            {% set info = views.get(row.id) %}
+            <tr>
+                <td data-label="Buchung">#{{ row.id }}</td>
+                <td data-label="Maschine">{{ row.machine.machine_no if row.machine else '—' }}</td>
+                <td data-label="Auftrag">{{ row.order.order_no if row.order else 'Ohne Auftragszuordnung' }}</td>
+                <td data-label="Vorgang / Zustand">{{ process_label(row, info) }}</td>
+                <td data-label="Werkzeug">{{ info.tool_no if info and info.tool_no else row.tool_no or '—' }}</td>
+                <td data-label="Wartegrund / Nachweis"><div>
+                    {% if info %}
+                        {% if info.waiting %}
+                            <strong>{{ info.reason }}</strong>
+                            {% if info.note %}<p>{{ info.note }}</p>{% endif %}
+                        {% endif %}
+                        <small>{{ info.evidence }}</small>
+                    {% else %}{{ row.comment or '—' }}{% endif %}
+                </div></td>
+                <td data-label="Start">{{ local_label(row.start_time) }}</td>
+                <td data-label="Ende">{{ local_label(row.end_time) if row.end_time else 'Läuft' }}</td>
+                <td data-label="Aktionen"><div class="journal-actions">
+                    <a class="btn-secondary" href="{{ url_for('booking_review.detail',booking_id=row.id) }}">Prüfen</a>
+                    {% if is_system_admin() %}
+                    <a class="btn-secondary" href="{{ url_for('booking_review.repair',booking_id=row.id) }}">Admin-Reparatur / Löschen</a>
+                    {% endif %}
+                </div></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if page.pages > 1 %}
+    <nav class="journal-pages" aria-label="Seiten im Buchungsjournal">
+        {% if page.page > 1 %}<a class="btn-secondary" href="{{ journal_link(page.sort, page.direction, page.page-1) }}">← Zurück</a>{% endif %}
+        <span>Seite {{ page.page }} von {{ page.pages }}</span>
+        {% if page.page < page.pages %}<a class="btn-secondary" href="{{ journal_link(page.sort, page.direction, page.page+1) }}">Weiter →</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <p class="journal-empty">{{ 'Bitte den Zeitraum korrigieren.' if error else 'Keine Buchungen gefunden.' }}</p>
+    {% endif %}
+</details>
+</div>
+{% endblock %}

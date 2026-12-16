@@ -1,2 +1,91 @@
-.booking-journal-table td{vertical-align:top;overflow-wrap:anywhere}.booking-journal-table small{display:block;color:#64748b;line-height:1.5}.booking-journal-table td a{margin:3px 0}.booking-journal-table td p{margin:5px 0}
-@media(max-width:700px){.booking-journal-scroll{overflow:visible}.booking-journal-scroll .booking-journal-table{min-width:0;display:block}.booking-journal-table thead{display:none}.booking-journal-table tbody{display:block}.booking-journal-table tr{display:block;background:white;border:1px solid #dce4ee;border-radius:16px;margin:14px 0;padding:12px;box-shadow:0 3px 10px #10203008}.booking-journal-scroll .booking-journal-table td{display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:9px 2px;border:0;text-align:left}.booking-journal-table td::before{content:attr(data-label);font-weight:700;color:#52657d}.booking-journal-table td>*{grid-column:2}.booking-journal-table td[colspan]{display:block}}
+.booking-journal {
+    background: white;
+    border: 1px solid #dce4ee;
+    border-radius: 14px;
+    scroll-margin-top: 80px;
+    min-width: 0;
+}
+.booking-journal summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    list-style: none;
+    padding: 16px 20px;
+}
+.booking-journal summary::-webkit-details-marker { display: none; }
+.journal-count {
+    color: var(--personal-accent, #2563eb);
+    background: var(--personal-soft, #eff6ff);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+.journal-toggle {
+    margin-left: auto;
+    margin-right: 4px;
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border: solid #475569;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+.booking-journal[open] .journal-toggle { transform: rotate(225deg); }
+.journal-mobile-sort { display: none; }
+.booking-journal-scroll { border-radius: 0 0 14px 14px; }
+.booking-journal-scroll .booking-journal-table { min-width: 995px; }
+.booking-journal-table th { background: #f3f5f8; }
+.booking-journal-table th[aria-sort] { background: var(--personal-soft, #eff6ff); }
+.booking-journal-table th:not(:last-child) { padding: 0; }
+.journal-sort {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 10px;
+    color: #23344c;
+    line-height: 1.4;
+}
+.journal-sort span { color: #64748b; }
+.journal-sort:hover, th[aria-sort] .journal-sort, th[aria-sort] .journal-sort span {
+    color: var(--personal-accent, #2563eb);
+}
+.booking-journal .journal-sort:focus-visible { outline-offset: -3px; }
+.booking-journal-table tbody tr:hover { background: #f8fafc; }
+.booking-journal-table td { vertical-align: top; overflow-wrap: anywhere; }
+.booking-journal-table small { display: block; color: #52657d; line-height: 1.5; }
+.booking-journal-table td p { margin: 5px 0; }
+.journal-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 145px; }
+.journal-actions .btn-secondary { font-size: .8rem; padding: 6px 10px; }
+.journal-pages, .journal-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 16px;
+    font-size: .88rem;
+}
+@media (max-width: 700px) {
+    .booking-journal summary { padding: 14px 12px; gap: 8px; flex-wrap: wrap; }
+    .journal-mobile-sort { display: grid; gap: 10px; padding: 0 12px 12px; }
+    .journal-mobile-sort label { min-width: 0; margin: 0; }
+    .booking-journal-scroll { overflow: visible; }
+    .booking-journal-scroll .booking-journal-table { min-width: 0; display: block; }
+    .booking-journal-table thead { display: none; }
+    .booking-journal-table tbody { display: block; }
+    .booking-journal-table tr { display: block; border-top: 1px solid #dce4ee; padding: 12px; }
+    .booking-journal-table tr:nth-child(even) { background: #f8fafc; }
+    .booking-journal-scroll .booking-journal-table td {
+        display: grid;
+        grid-template-columns: minmax(88px, 35%) minmax(0, 1fr);
+        gap: 8px;
+        padding: 7px 0;
+        border: 0;
+        text-align: left;
+    }
+    .booking-journal-table td::before { content: attr(data-label); font-weight: 700; color: #52657d; }
+    .journal-actions { min-width: 0; }
+}

@@ -6,6 +6,7 @@ from flask import request,render_template,abort,session,redirect,url_for,flash
 from flask_login import login_required
 from sqlalchemy import or_,cast,String
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import contains_eager
 from factoryos.extensions import db
 from factoryos.core.auth import permission_required,role_required
 from factoryos.core.access_control import valid_csrf
@@ -16,6 +17,7 @@ from factoryos.modules.production.services.booking_time_service import parse_loc
 from factoryos.modules.production.services.order_statistics import local_time,local_label,duration
 from .routes import bp
 from . import admin_repair
+from .journal import COLUMNS, journal_page, process_label
 
 @bp.get('/journal')
 @login_required
@@ -34,15 +36,24 @@ def journal():
     except (ValueError,OverflowError):error='Bitte einen gültigen Zeitraum eingeben.'
     if start:query=query.filter(or_(TimeBooking.end_time.is_(None),TimeBooking.end_time>start))
     if end:query=query.filter(TimeBooking.start_time<end)
-    page=query.order_by(TimeBooking.start_time.desc(),TimeBooking.id.desc()).paginate(page=max(1,request.args.get('page',1,type=int)),per_page=50,error_out=False)
     from factoryos.modules.production.services.idle_context_service import idle_views,time_summary
     from factoryos.modules.production.models import ProductionCalendarSettings
     from factoryos.modules.production.services.calendar_service import get_calendar_exceptions
-    rows=query.all() if not error else [];now=datetime.utcnow();views=idle_views(rows,now)
+    # The totals already need the entire selection. Reuse its joins for sorting
+    # and display without fetching orders or machines one booking at a time.
+    rows = query.options(
+        contains_eager(TimeBooking.machine).load_only(Machine.machine_no),
+        contains_eager(TimeBooking.order).load_only(Order.order_no),
+    ).all() if not error else []
+    now = datetime.utcnow()
+    views = idle_views(rows, now)
+    page = journal_page(rows, views, request.args)
     basis=request.args.get('basis','working');basis=basis if basis in ('working','calendar') else 'working'
     calendar=(ProductionCalendarSettings.query.first() or SimpleNamespace(week_start_day=0,week_start_time='04:30',week_end_day=5,week_end_time='06:00')) if basis=='working' else None
     summary=time_summary(rows,views,now=now,start=start,end=end,calendar=calendar,exceptions=get_calendar_exceptions())
     return render_template('production/booking/journal.html',page=page,search=search,local_label=local_label,
+        columns=COLUMNS, process_label=process_label,
+        filters=dict(q=search, von=request.args.get('von',''), bis=request.args.get('bis',''), basis=basis),
         views=views,summary=summary,duration=duration,error=error,basis=basis),400 if error else 200
 
 @bp.route('/<int:booking_id>/repair',methods=['GET','POST'])
