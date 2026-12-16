@@ -5,6 +5,18 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.3",
+        "date": "16.12.2026",
+        "title": "Verfügbarkeit in der Auftragsplanung",
+        "summary": "Manuelle Schätzungen lassen sich direkt an der Maschine zurücksetzen.",
+        "changes": (
+            ("Zurück zur automatischen Planung",
+             "„Annahme zurücksetzen“ entfernt den geschätzten Termin und die Begründung. Die Planung berechnet Folgeaufträge neu. Laufende Buchungen und die Reihenfolge bleiben erhalten."),
+            ("Zeitumstellung nur bei Bedarf",
+             "FactoryOS erkennt die Berliner Ortszeit automatisch. Nur wenn eine Uhrzeit im Herbst zweimal vorkommt, wählt ihr vor oder nach der Umstellung. Bei einer übersprungenen Uhrzeit im Frühjahr erscheint ein Hinweis."),
+        ),
+    },
+    {
         "version": "1.2",
         "date": "16.12.2026",
         "title": "Buchungsjournal und Maschinenstatus",

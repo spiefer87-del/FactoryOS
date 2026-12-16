@@ -1,7 +1,6 @@
 {% extends 'layout/base.html' %}
-{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='css/production_planning.css',v='20261117-chain1') }}"><script src="{{ url_for('static',filename='js/production_planning.js') }}" defer></script>{% endblock %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='css/production_planning.css',v='20261216-availability') }}"><script src="{{ url_for('static',filename='js/production_planning.js',v='20261216-availability') }}" defer></script>{% endblock %}
 {% macro hidden(machine_id,action,entry_id=None) %}<input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}"><input type="hidden" name="version" value="{{ schedule.version }}"><input type="hidden" name="machine_id" value="{{ machine_id }}"><input type="hidden" name="action" value="{{ action }}">{% if entry_id %}<input type="hidden" name="entry_id" value="{{ entry_id }}">{% endif %}{% endmacro %}
-{% macro clock(name,label,value=None) %}<label>{{ label }}<input type="datetime-local" name="{{ name }}" step="1" value="{{ local_input(value) }}"></label><label class="planning-fold">Nur bei doppelter Uhrzeit der Zeitumstellung<select name="{{ name }}_fold"><option value="">Eindeutige Uhrzeit / automatisch</option><option value="0" {% if value and local_fold(value)=='0' %}selected{% endif %}>Erste Stunde (Sommerzeit)</option><option value="1" {% if value and local_fold(value)=='1' %}selected{% endif %}>Zweite Stunde (Winterzeit)</option></select></label>{% endmacro %}
 {% block content %}<main class="planning-page">
 <header class="planning-heading"><div><p>Produktion / Fertigungsleitung</p><h1>Auftragsplanung</h1><p>Reihenfolge je Maschine · Stand {{ local_label(schedule.now) }} · Planversion {{ schedule.version }}</p></div><a class="btn-primary" href="{{ url_for('production.booking_dashboard',zeitraum='30d') }}">Vorschau in der Timeline ↗</a></header>
 <p class="planning-note">Rollierende Vorschau: Nicht gestartete Aufträge werden ab jetzt bzw. nach dem aktuellen Vorgang neu berechnet. Planung ist keine Ist-Buchung und kein automatischer Maschinenstart. Rüst- und Produktionszeiten berücksichtigen den bestehenden Arbeitskalender. Reihenfolge und Maschineneignung, Personal, Material sowie Werkzeugverfügbarkeit fachlich prüfen. Folgeaufträge beginnen automatisch nach der Maschinenverfügbarkeit bzw. dem vorherigen Auftrag. Die zusätzliche Rüstzeit liegt vor dem Produktionsbeginn. 0 Rüstminuten bedeutet: keine zusätzliche Rüstzeit eingeplant.</p>
@@ -13,8 +12,47 @@
 <p class="planning-note"><strong>Bestand jetzt: {{ lane.tool_mount_label }}</strong></p>
 {% if lane.current %}<p class="planning-note">Aktiv: {{ lane.current.process }}{% if lane.current.order %} · {{ lane.current.order.order_no }}{% endif %}. Laufende Produktion bleibt vor der Warteschlange.</p>{% endif %}
 {% if lane.error %}<p class="planning-error">{{ lane.error }}</p>{% endif %}{% for warning in lane.warnings %}<p class="planning-warning">{{ warning }}</p>{% endfor %}
-{% if can_plan and lane.machine.machine_status=='aktiv' %}<details class="planning-settings" {% if lane.availability_needs_update %}open{% endif %}><summary>Verfügbarkeitsannahme der Maschine</summary><p class="planning-note">Wenn das Ende eines laufenden Auftrags, des Rüstens, einer Störung oder Wartung unklar ist, einen zukünftigen Zeitpunkt mit Begründung schätzen. Wird diese Schätzung überschritten und ist der Vorgang weiterhin offen, ist eine neue Schätzung nötig. Folgeaufträge übernehmen die Verfügbarkeit automatisch. Bei einer späteren belastbaren Endprognose zählt dieser spätere Termin.</p>
-<form method="post">{{ hidden(lane.machine.id,'availability') }}{{ clock('available_from','Voraussichtlich verfügbar ab (leer = automatisch)',lane.availability.available_from if lane.availability else None) }}<label>Begründung<input name="availability_note" maxlength="255" value="{{ lane.availability.availability_note or '' if lane.availability else '' }}"></label><button class="btn-secondary">Annahme speichern</button></form></details>{% endif %}
+{% if can_plan and lane.machine.machine_status == 'aktiv' %}
+{% set saved = lane.availability %}
+{% set editing = draft and draft.machine_id == lane.machine.id %}
+{% set stamp = saved.available_from if saved else None %}
+{% set fold = draft.fold if editing else local_fold(stamp) %}
+{% set ambiguous = draft.ambiguous if editing else fold != '' %}
+<details class="planning-settings" {% if lane.availability_needs_update or editing %}open{% endif %}>
+    <summary>Verfügbarkeitsannahme der Maschine</summary>
+    <p class="planning-note">Ist das Ende des laufenden Vorgangs unklar, schätze die Verfügbarkeit und gib einen Grund an. Folgeaufträge übernehmen den Termin. Eine spätere Endprognose hat Vorrang.</p>
+    <form method="post" data-availability>
+        {{ hidden(lane.machine.id,'availability') }}
+        <label>Voraussichtlich verfügbar ab (Ortszeit Berlin)
+            <input type="datetime-local" name="available_from" step="1" required
+                   value="{{ draft.value if editing else local_input(stamp) }}">
+        </label>
+        <p class="planning-error" data-clock-gap hidden role="alert">Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Die Uhr springt von 02:00 auf 03:00 Uhr. Bitte wähle einen anderen Zeitpunkt.</p>
+        <fieldset class="planning-fold"{% if not ambiguous %} hidden disabled{% endif %}>
+            <legend>Welche Uhrzeit meinst du?</legend>
+            <p>Diese Uhrzeit gibt es zweimal. Die zweite liegt eine Stunde später.</p>
+            {% for side, title in [('0', 'Vor dem Zurückstellen (Sommerzeit)'), ('1', 'Nach dem Zurückstellen (Winterzeit)')] %}
+            <label>
+                <input type="radio" name="available_from_fold" value="{{ side }}" required{% if fold == side %} checked{% endif %}>
+                <span>{{ title }}</span>
+            </label>
+            {% endfor %}
+        </fieldset>
+        <label>Begründung
+            <input name="availability_note" required minlength="5" maxlength="255"
+                   value="{{ draft.note if editing else (saved.availability_note or '' if saved else '') }}">
+        </label>
+        <button type="submit" class="btn-primary">Annahme speichern</button>
+    </form>
+</details>
+{% if saved and (stamp or saved.availability_note) %}
+<form method="post" class="planning-reset"
+      data-confirm="Annahme für {{ lane.machine.machine_no }} zurücksetzen? Termin und Begründung werden entfernt. Die Planung berechnet die Verfügbarkeit neu. Laufende Buchungen bleiben unverändert.">
+    {{ hidden(lane.machine.id,'reset_availability') }}
+    <button type="submit" class="btn-secondary">Annahme zurücksetzen</button>
+</form>
+{% endif %}
+{% endif %}
 <ol class="planning-queue" data-machine-id="{{ lane.machine.id }}">{% for row in lane.rows %}<li class="planning-entry" data-entry-id="{{ row.entry.id }}" {% if can_plan %}draggable="true"{% endif %}>
 <header><span class="planning-position">{{ loop.index }}</span><div><h3><a href="{{ url_for('orders.detail',order_id=row.entry.order_id) }}">{{ row.entry.order.order_no }}</a></h3><p>{{ row.entry.order.article or '' }} · {{ row.entry.order.article_name or '' }}{% if row.entry.order.sampling %} · Musterung{% endif %}</p></div></header>
 <p>Werkzeug {{ row.tool_no or 'Nicht eindeutig zugeordnet' }} · Rüsten {{ row.entry.setup_minutes }} Min</p>

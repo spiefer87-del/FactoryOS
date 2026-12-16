@@ -29,6 +29,18 @@ def fold_choice(value):
     second=wall.replace(fold=1).astimezone(timezone.utc)
     return str(wall.fold) if first!=second else ''
 
+def availability_draft():
+    """Redisplay invalid input only on the affected machine, even without JS."""
+    value = request.form.get("available_from", "")[:19]
+    try:
+        ambiguous = bool(fold_choice(parse_local_start(value, "0")))
+    except (ValueError, OverflowError):
+        ambiguous = False
+    return dict(machine_id=request.form.get("machine_id", type=int), value=value,
+                note=request.form.get("availability_note", "")[:255],
+                ambiguous=ambiguous, fold=request.form.get("available_from_fold", ""))
+
+
 def ident(name,optional=False):
     value=request.form.get(name,"")
     if optional and not value:return None
@@ -47,15 +59,22 @@ def planning():
             ordered=json.loads(request.form.get("ordered_ids","null"))
             if ordered is not None and (not isinstance(ordered,list) or any(type(i)!=int for i in ordered)):
                 raise ValueError("Ungültige Reihenfolge.")
-            modify_plan(current_user.id,request.form.get("version"),request.form.get("action"),ident("machine_id"),
+            action = request.form.get("action")
+            available_from = optional_time("available_from") if action == "availability" else None
+            if action == "availability" and "available_from" not in request.form:
+                raise ValueError("Bitte einen Verfügbarkeitstermin eingeben.")
+            modify_plan(current_user.id,request.form.get("version"),action,ident("machine_id"),
                 ident("entry_id",True),order_id=ident("order_id",True),target_machine_id=ident("target_machine_id",True),
                 setup_minutes=request.form.get("setup_minutes","0"),not_before=request.form.get("not_before") or None,
-                note=request.form.get("note",""),available_from=optional_time("available_from"),
+                note=request.form.get("note",""),available_from=available_from,
                 availability_note=request.form.get("availability_note",""),ordered_ids=ordered)
-            flash("Auftragsplanung gespeichert. Es wurde keine Maschinenbuchung gestartet.","success")
+            if action == "reset_availability" or (action == "availability" and available_from is None):
+                flash("Annahme zurückgesetzt. Die Verfügbarkeit wird wieder automatisch ermittelt.", "success")
+            else:
+                flash("Auftragsplanung gespeichert. Es wurde keine Maschinenbuchung gestartet.", "success")
             return redirect(url_for("production.planning",_anchor="plan-machine-"+request.form["machine_id"]),code=303)
         except ControlDenied as exc:db.session.rollback();abort(403,str(exc))
-        except (ValueError,TypeError) as exc:
+        except (ValueError,TypeError,OverflowError) as exc:
             db.session.rollback();error=str(exc);status=409 if isinstance(exc,ControlConflict) else 400
         except SQLAlchemyError:
             db.session.rollback();error="Plan wurde parallel geändert oder Datenbank ist belegt. Bitte neu laden und prüfen.";status=409
@@ -70,6 +89,7 @@ def planning():
         can_plan=has_permission(current_user,"production.plan"),local_label=local_label,duration=duration,
         local_input=lambda value:local_time(value).strftime("%Y-%m-%dT%H:%M:%S") if value else "",
         local_fold=fold_choice,
+        draft=availability_draft() if status == 400 and request.form.get("action") == "availability" else None,
         error=error,history=planning_history()),status,{"Cache-Control":"no-store"}
 
 def planning_history():

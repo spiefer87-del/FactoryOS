@@ -70,19 +70,32 @@ def modify_plan(user_id,expected_version,action,machine_id,entry_id=None,*,order
     acquire_control_lock()
     if not has_permission(user,"production.plan"):raise ControlDenied("Planungsrecht wurde inzwischen geändert.")
     if str(planning_version())!=str(expected_version):raise ControlConflict("Plan wurde inzwischen geändert. Bitte neu laden und erneut entscheiden.")
-    machine=_machine(machine_id,action in ("add","availability"))
+    machine=_machine(machine_id,action in ("add","availability","reset_availability"))
     if len(note or "")>255 or len(availability_note or "")>255:raise ValueError("Notizen dürfen höchstens 255 Zeichen enthalten.")
     old=" → ".join(e.order.order_no for e in queue(machine_id)) or "Leere Reihenfolge"
-    if action=="availability":
-        if available_from and available_from<=(now if now is not None else datetime.utcnow()):
-            raise ValueError("Die neue Verfügbarkeitsschätzung muss in der Zukunft liegen. Der angegebene Termin ist bereits erreicht oder überschritten.")
-        if available_from and len((availability_note or "").strip())<5:
-            raise ValueError("Manuelle Verfügbarkeit bitte begründen (mindestens 5 Zeichen).")
-        settings=db.session.get(MachinePlanningSettings,machine_id)
-        if not settings:settings=MachinePlanningSettings(machine_id=machine_id);db.session.add(settings)
-        old=f"Verfügbarkeit: {local_label(settings.available_from)} · {settings.availability_note or ''}"
-        settings.available_from=available_from;settings.availability_note=(availability_note or "").strip() or None
-        new=f"Verfügbarkeit: {local_label(available_from)} · {settings.availability_note or ''}"
+    if action in ("availability", "reset_availability"):
+        settings = db.session.get(MachinePlanningSettings, machine_id)
+        # Older forms also requested automatic planning by clearing the date.
+        reset = action == "reset_availability" or available_from is None
+        if reset:
+            if not settings or not (settings.available_from or settings.availability_note):
+                raise ValueError("Für diese Maschine ist keine Annahme gespeichert.")
+            available_from = None
+            reason = None
+        else:
+            if available_from <= (now if now is not None else datetime.utcnow()):
+                raise ValueError("Die neue Verfügbarkeitsschätzung muss in der Zukunft liegen. Der angegebene Termin ist bereits erreicht oder überschritten.")
+            reason = (availability_note or "").strip()
+            if len(reason) < 5:
+                raise ValueError("Manuelle Verfügbarkeit bitte begründen (mindestens 5 Zeichen).")
+            if not settings:
+                settings = MachinePlanningSettings(machine_id=machine_id)
+                db.session.add(settings)
+        old = f"Verfügbarkeit: {local_label(settings.available_from)} · {settings.availability_note or ''}"
+        settings.available_from = available_from
+        settings.availability_note = reason
+        new = ("Annahme zurückgesetzt · automatische Planung" if reset else
+               f"Verfügbarkeit: {local_label(available_from)} · {reason}")
     elif action=="reorder":
         entries=queue(machine_id)
         if not isinstance(ordered_ids,list) or len(ordered_ids)!=len(entries) or set(ordered_ids)!={e.id for e in entries}:

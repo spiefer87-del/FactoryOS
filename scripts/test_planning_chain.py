@@ -122,7 +122,8 @@ with app.app_context():
         assert 'name="not_before"' not in html and 'Frühester Planbeginn' not in html
         section=html.split(f'id="plan-machine-{machine.id}"',1)[1].split('</section>',1)[0]
         assert 'Automatisch übernommener Rüstbeginn' in section and '21:00:00 CET' in section
-        assert 'Erste Stunde (Sommerzeit)</option>' in section  # available only for ambiguous input
+        assert 'class="planning-fold" hidden disabled' in section
+        assert 'Annahme zurücksetzen' in section
         assert 'value="0" selected' not in section
         response=client.post('/production/planning',data=dict(access_csrf='chain-test',version=planning.planning_version(),
             action='update',machine_id=machine.id,entry_id=first_entry.id,setup_minutes='20',not_before='2026-11-17T16:00:00'))
@@ -133,6 +134,65 @@ with app.app_context():
         section=html.split(f'id="plan-machine-{machine.id}"',1)[1].split('</section>',1)[0]
         assert '16:00:00 CET' in section and 'erneut rot' in section
         assert 'class="planning-settings" open' in section
+
+    # Reset is a dedicated planning action. It cannot consume bookings or clear
+    # a newer estimate, and must not invent an ETA for a still-running order.
+    URL = '/production/planning'
+    def post(action, **fields):
+        data = dict(access_csrf='chain-test', version=planning.planning_version(),
+                    machine_id=machine.id, action=action)
+        with patch.object(planning, 'datetime', FixedClock):
+            return client.post(URL, data={**data, **fields})
+
+    reset = 'reset_availability'
+    prior_version = planning.planning_version()
+    before = counts()
+    queue_ids = [entry.id for entry in planning.queue(machine.id)]
+    assert post(reset, access_csrf='wrong').status_code == 400
+    assert post(reset, version=prior_version - 1).status_code == 409
+    assert availability.available_from == expired and counts() == before
+    assert post(reset).status_code == 303
+    assert availability.available_from is None and availability.availability_note is None
+    assert planning.planning_version() == prior_version + 1
+    assert 'nicht belastbar' in lane()['error'] and lane()['rows'][0]['start'] is None
+    assert not lane()['availability_expired'] and active.end_time is None
+    assert [entry.id for entry in planning.queue(machine.id)] == queue_ids
+    assert counts()[:-1] == before[:-1] and counts()[-1] == before[-1] + 1
+    log = ChangeLog.query.filter_by(category='planning', entity_id=machine.id).order_by(ChangeLog.id.desc()).first()
+    assert '16:00:00 CET' in log.changes['planning']['old']
+    assert 'zurückgesetzt' in log.changes['planning']['new']
+    assert post(reset).status_code == 400
+    assert post('availability').status_code == 400
+    assert planning.planning_version() == prior_version + 1
+
+    # Browser-independent validation and fallback if scripting is unavailable.
+    def save(stamp, side=''):
+        return post('availability', available_from=stamp, available_from_fold=side,
+                    availability_note='Prüfung der Verfügbarkeit')
+
+    assert save('2027-03-28T02:30').status_code == 400  # spring gap
+    duplicate = '2027-10-31T02:30'
+    missing = save(duplicate)
+    assert missing.status_code == 400
+    failed = missing.text.split(f'id="plan-machine-{machine.id}"', 1)[1].split('</section>', 1)[0]
+    assert '<fieldset class="planning-fold">' in failed and 'class="planning-settings" open' in failed
+    assert duplicate in failed and 'Prüfung der Verfügbarkeit' in failed
+    assert availability.available_from is None
+    for side in ('0', '1'):
+        assert save(duplicate, side).status_code == 303
+        assert availability.available_from == datetime(2027, 10, 31, int(side), 30)
+        html = client.get(URL).text.split(f'id="plan-machine-{machine.id}"', 1)[1].split('</section>', 1)[0]
+        assert f'value="{side}" required checked' in html
+    assert save('2026-11-17T21:00').status_code == 303
+    assert availability.available_from == future
+    assert post(reset, version=prior_version).status_code == 409
+    assert availability.available_from == future
+    assert post(reset).status_code == 303
+    assert availability.available_from is None and not availability.availability_note
+    assert counts()[:-1] == before[:-1]
+    availability.available_from = expired
+    availability.availability_note = 'Frühere Schätzung wegen Abweichung'
+    db.session.commit()
 
     # An old assumption does not block an idle machine or a fresh, usable ETA.
     active.end_time=now;db.session.commit()
