@@ -1,0 +1,64 @@
+#nt-bell{display:inline-flex;flex:0 0 38px;height:40px;position:relative;align-items:center;justify-content:center;color:white;border-radius:10px;text-decoration:none}
+#nt-bell:hover,#nt-bell:focus-visible{background:#ffffff24}
+#nt-bell span{position:absolute;top:0;right:-2px;border-radius:15px;min-width:18px;text-align:center;padding:1px 4px;background:#d22444;color:white;font:700 11px/16px Arial;box-shadow:0 0 0 2px #111827}
+#nt-bell [hidden],.nt [hidden]{display:none!important}
+.nt{max-width:900px;margin:0 auto;color:#17263d;overflow-wrap:anywhere;--link:var(--personal-accent,#2155c5)}
+.nt *{box-sizing:border-box}
+.nt h1{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 5px}
+.nt h2,.nt legend{font-weight:650;font-size:1.08rem;margin:6px 0}
+.nt p,.nt small,.nt ol{line-height:1.55;color:#52637b;font-size:.92rem;margin:6px 0 14px}
+.nt a,.nt-text{color:var(--link);font-weight:600;text-decoration:none}
+.nt a:hover,.nt-text:hover{text-decoration:underline}
+.nt nav,.nt-row,.nt-actions,.nt-options,.nt-picker{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.nt nav{border-bottom:1px solid #d5deeb;gap:16px;margin:10px 0 18px}
+.nt nav a{padding:10px 0;color:#52637b;border-bottom:3px solid transparent}
+.nt nav [aria-current]{color:var(--link);border-color:currentColor}
+.nt-row{justify-content:space-between}
+.nt .nt-options{gap:4px}
+.nt-options a,.nt-text{font-size:.9rem;line-height:1.4;padding:8px 11px;cursor:pointer;background:none;border:0;border-radius:9px}
+.nt-options a{color:#4d627e}
+.nt-options [aria-current]{color:var(--link);background:#eaf1ff}
+.nt-card,.nt-tip{display:block;padding:clamp(14px,3vw,24px);background:white;border:1px solid #dfe6f0;border-radius:16px;margin:14px 0}
+.nt-tip{background:#eff6ff;border-color:#cddffc;line-height:1.5;color:#26436e}
+.nt-tip a{display:inline-block}
+.nt-entry,.nt-rule,.nt-edit{padding-top:16px;margin-top:16px;border-top:1px solid #dfe6f0}
+.nt-entry small{margin:0;font-size:.82rem}
+.nt-entry h2{margin-top:9px}
+.nt-new h2::before{content:"";display:inline-block;background:var(--link);width:9px;height:9px;border-radius:50%;margin-right:8px}
+.nt-pill{font-size:.8rem;border-radius:12px;background:#e8f0ff;color:#1547ad;padding:4px 10px}
+.nt-empty{padding:42px 0;text-align:center}
+.nt .nt-alert{color:#8e3411;background:#fff3dc;border-radius:8px;padding:10px}
+.nt label{display:block;min-width:0;font-weight:600;font-size:.92rem;line-height:1.5}
+.nt select,.nt input[type=text]{box-sizing:border-box;display:block;width:100%;margin:7px 0;padding:10px;border-radius:10px;background:white;border:1px solid #c6d3e2;font:inherit;color:#17263d}
+.nt-picker{align-items:flex-end}
+.nt-picker label{flex:1 1 270px;max-width:100%}
+.nt-picker button{margin-bottom:7px}
+.nt fieldset{margin:18px 0;padding:0;border:0}
+.nt .nt-check{display:flex;gap:10px;align-items:center;margin:10px 0}
+.nt .nt-check input{width:18px;height:18px}
+.nt :focus-visible,#nt-bell:focus-visible{outline:3px solid #70a6ff;outline-offset:3px}
+@media(max-width:680px){
+  .navbar:has(#nt-bell) .navbar-right{gap:5px}
+  .navbar:has(#nt-bell) .navbar-user.profile-entry{max-width:25vw}
+  .nt nav{gap:10px;font-size:.84rem}
+  .nt nav a{padding:8px 0}
+  .nt-options a,.nt-text{padding:8px 6px;font-size:.84rem}
+  .nt-actions{gap:4px}
+}
+@media(max-width:395px){
+  .navbar:has(#nt-bell){gap:2px;padding:0 7px}
+  .navbar:has(#nt-bell) .navbar-user.profile-entry{max-width:17vw;padding:6px}
+  .navbar:has(#nt-bell) .logout-btn{padding:6px;font-size:13px}
+}
+.nt .nt-options a[aria-current]{background:var(--personal-soft,#eaf1ff);color:var(--link)}
+.nt .btn-secondary{border:1px solid #d5deeb;background:#f6f8fc;color:#243b60}
+.nt .nt-entry form button{font-size:.9rem}
+.nt nav a[aria-current]{color:var(--link);border-bottom-color:currentColor}
+.nt nav a:hover,.nt-options a:hover{text-decoration:none;color:var(--link)}
+@media(max-width:425px){
+  .nt .nt-row{gap:4px}
+  .nt nav{gap:8px;font-size:.81rem}
+  .nt .nt-options a{font-size:.8rem;padding:9px 5px}
+  .nt .nt-card{padding:12px}
+  .nt .nt-actions button{padding:9px}
+}

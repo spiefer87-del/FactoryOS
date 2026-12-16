@@ -1,0 +1,11 @@
+[Unit]
+Description=FactoryOS Benachrichtigungen minütlich prüfen
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=factoryos-notifications.service
+
+[Install]
+WantedBy=timers.target

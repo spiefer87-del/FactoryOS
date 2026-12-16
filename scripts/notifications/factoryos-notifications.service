@@ -1,0 +1,13 @@
+[Unit]
+Description=FactoryOS Benachrichtigungen
+After=network-online.target factoryos.service
+
+[Service]
+Type=oneshot
+User=factoryos
+WorkingDirectory=/home/factoryos/FactoryOS
+ExecStart=/home/factoryos/FactoryOS/.venv/bin/python scripts/notification_worker.py run
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=150

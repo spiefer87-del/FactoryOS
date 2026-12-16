@@ -1,0 +1,130 @@
+"""Reconcile outstanding events with the personal inbox. No external I/O."""
+from datetime import datetime, timedelta
+
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.orm import selectinload
+
+from factoryos.core.auth import has_permission
+from factoryos.extensions import db
+from factoryos.models.user import User
+from factoryos.models.machine import Machine
+from factoryos.modules.admin.roles.models import Role
+from factoryos.modules.production.models import TimeBooking
+from factoryos.modules.quality.gauges.calibration_service import schedule, today
+from factoryos.modules.quality.gauges.models import Gauge
+from .models import Channel, Notice, Recipient, Monitor
+
+TOPICS = {"gauges": "Messmittel", "faults": "Maschinenstörungen"}
+PERMISSIONS = {"gauges": "quality.view", "faults": "production.view"}
+
+
+def eligible(user, topic):
+    return topic in PERMISSIONS and has_permission(user, PERMISSIONS[topic])
+
+
+def users():
+    return User.query.filter_by(active=True).options(
+        selectinload(User.role).selectinload(Role.permissions)).order_by(User.username).all()
+
+
+def inbox(user):
+    topics = [key for key in TOPICS if eligible(user, key)]
+    return Notice.query.filter(Notice.user_id == user.id, Notice.topic.in_(topics))
+
+
+def unread(user):
+    return inbox(user).filter_by(read_at=None, resolved_at=None).count()
+
+
+def monitor():
+    return db.session.get(Monitor, 1)
+
+
+def fresh(state):
+    return bool(state and state.last_scan and state.last_scan > datetime.utcnow() - timedelta(minutes=5))
+
+
+def events(day, now, topics):
+    if "gauges" in topics:
+        for gauge in Gauge.query.filter_by(status="active"):
+            items = schedule(gauge) or [dict(key="legacy", label="Prüfart offen", due=gauge.next_calibration)]
+            for item in items:
+                due = item["due"]
+                if not due or due >= day:
+                    continue
+                key = f"g:{gauge.id}:{item['key']}:{due.isoformat()}"
+                body = f"{gauge.gauge_no} · {gauge.name} · Fällig am {due:%d.%m.%Y}"
+                yield "gauges", gauge.id, key, "Prüffrist überschritten · " + item["label"], body
+    if "faults" in topics:
+        faults = db.session.query(TimeBooking, Machine.machine_no).join(
+            Machine, Machine.id == TimeBooking.machine_id).filter(
+                TimeBooking.process == "STOERUNG", TimeBooking.end_time.is_(None),
+                TimeBooking.start_time <= now)
+        for booking, number in faults:
+            key = f"m:{booking.machine_id}:{booking.id}:{booking.start_time.isoformat()}"
+            yield "faults", booking.machine_id, key, "Maschinenstörung", f"{number} · Offene Störung · Buchung #{booking.id}"
+
+
+def scan(day=None, *, heartbeat=True):
+    now = datetime.utcnow()
+    # Serialize scan, routing changes and pairing on SQLite. Never hold this lock during HTTP.
+    db.session.execute(insert(Monitor).values(id=1).on_conflict_do_nothing())
+    state = monitor()
+    rules = {(r.topic, r.target): r.user_id for r in Recipient.query.filter(
+        Recipient.user_id.isnot(None))}
+    people = {u.id: u for u in users()} if rules else {}
+    channels = {c.user_id: c for c in Channel.query.all()}
+    active = set()
+    for topic, target, key, title, body in events(day or today(), now, {k[0] for k in rules}):
+        uid = rules.get((topic, target))
+        if not eligible(people.get(uid), topic):
+            uid = rules.get((topic, 0))
+        if not eligible(people.get(uid), topic):
+            continue
+        active.add((uid, key))
+        channel = channels.get(uid)
+        send = (channel and getattr(channel, topic) and channel.bot_id == state.bot_id
+                and state.telegram_status != "off")
+        row = dict(user_id=uid, topic=topic, target=target, event_key=key,
+                   title=title, body=body, delivery="pending" if send else "off")
+        # A reassigned or temporarily paused event returns to the inbox once.
+        stmt = insert(Notice).values(**row).on_conflict_do_update(
+            index_elements=["user_id","event_key"],
+            set_=dict(resolved_at=None, read_at=None, created_at=now, body=body,
+                      delivery=row["delivery"], retry_at=None, attempts=0),
+            where=Notice.resolved_at.isnot(None))
+        db.session.execute(stmt)
+    for notice in Notice.query.filter_by(resolved_at=None).populate_existing():
+        if (notice.user_id, notice.event_key) not in active:
+            notice.resolved_at = now
+            if notice.delivery in ("pending", "retry", "sending"):
+                notice.delivery = "cancelled"
+    if heartbeat:
+        state.last_scan = now
+    db.session.commit()
+
+
+def set_recipient(topic, target, uid, revision):
+    from factoryos.core.services.change_log_service import log_change
+    if uid is not None and not eligible(db.session.get(User,uid), topic):
+        return False
+    # Compare-and-swap prevents two open forms from silently replacing each other.
+    if revision == 0:
+        result = db.session.execute(insert(Recipient).values(
+            topic=topic, target=target, user_id=uid).on_conflict_do_nothing())
+    else:
+        result = db.session.execute(db.update(Recipient).where(
+            Recipient.topic==topic, Recipient.target==target, Recipient.revision==revision
+        ).values(user_id=uid, revision=revision+1))
+    if result.rowcount != 1:
+        db.session.rollback()
+        return False
+    if uid and not eligible(db.session.get(User,uid), topic):
+        db.session.rollback()
+        return False
+    if topic == "gauges" and target:
+        gauge = db.session.get(Gauge, target)
+        log_change("gauge", target, "update", {"description": "Benachrichtigungen · " +
+            (db.session.get(User,uid).username if uid else "Standard verwenden")}, "quality", gauge.gauge_no)
+    scan(heartbeat=False)
+    return True

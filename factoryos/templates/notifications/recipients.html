@@ -1,0 +1,46 @@
+{% extends 'notifications/base.html' %}
+{% block panel %}
+<section class="nt-card">
+    <div class="nt-options">
+    {% for key in managers %}
+        <a class="nt-link" {% if topic==key %}aria-current="page"{% endif %} href="{{ url_for('.recipients',topic=key) }}">{{ topics[key] }}</a>
+    {% endfor %}
+    </div>
+    <p>{% if topic=='gauges' %}Bei aktiven Messmitteln melden wir jede überfällige interne oder externe Prüfung ab dem Folgetag. Auch bisher nicht zugeordnete Alttermine zählen.
+    {% else %}Der Dienst meldet beim Prüflauf offene Störungsbuchungen. Sehr kurze Störungen zwischen zwei Prüfläufen können unbemerkt bleiben.{% endif %}</p>
+    <form class="nt-picker" method="get">
+        <input type="hidden" name="topic" value="{{ topic }}">
+        <label>{{ 'Messmittel' if topic=='gauges' else 'Maschine' }} auswählen
+            <select name="target">
+                <option value="0">Standard für alle</option>
+                {% for key,name in choices.items() %}<option value="{{ key }}" {{ 'selected' if target==key }}>{{ name }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="btn-secondary">Anzeigen</button>
+    </form>
+    <form class="nt-edit" method="post">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        <input type="hidden" name="topic" value="{{ topic }}">
+        <input type="hidden" name="target" value="{{ target }}">
+        <input type="hidden" name="revision" value="{{ rule.revision if rule else 0 }}">
+        <h2>{{ choices[target] if target else 'Standard für alle' }}</h2>
+        {% if rule and rule.user_id and rule.user_id not in users %}<p class="nt-alert">Empfänger nicht mehr berechtigt. Bitte neu zuordnen.</p>{% endif %}
+        <label>Empfänger
+            <select name="user_id">
+                <option value="">{{ 'Standard verwenden' if target else 'Kein Standardempfänger' }}</option>
+                {% for uid,name in users.items() %}<option value="{{ uid }}" {{ 'selected' if rule and rule.user_id==uid }}>{{ name }}</option>{% endfor %}
+            </select>
+        </label>
+        <p>Eine Einzelzuordnung hat Vorrang. Fehlt die Berechtigung, greift der Standard. Ohne gültigen Empfänger erfolgt keine Zustellung.</p>
+        <button class="btn-primary">Zuständigkeit speichern</button>
+    </form>
+</section>
+<section class="nt-card"><h2>Aktuelle Zuordnungen</h2>
+    <div class="nt-row nt-rule"><a class="nt-link" href="{{ url_for('.recipients',topic=topic) }}">Standard</a>
+        <strong>{{ users[rules[0].user_id] if default_valid else 'Nicht eingerichtet' }}</strong></div>
+    {% for key,item in rules.items() if key and item.user_id and key in choices %}
+    <div class="nt-row nt-rule"><a class="nt-link" href="{{ url_for('.recipients',topic=topic,target=key) }}">{{ choices[key] }}</a>
+        <strong>{{ users.get(item.user_id,'Nicht mehr berechtigt') }}</strong></div>
+    {% endfor %}
+</section>
+{% endblock %}

@@ -18,6 +18,8 @@ READ = {
     "inspection": {"dashboard", "quality_inspection_plan", "tools_by_article"},
 }
 EXPLICIT = {
+    "notifications.index":"LOGIN", "notifications.count":"LOGIN", "notifications.read":"LOGIN",
+    "notifications.channel":"LOGIN", "notifications.recipients":"LOGIN",
     'booking_review.repair':'ADMIN',
     'core.dashboard_customize':'LOGIN', 'profile.patch_notes':'LOGIN',
     "admin_users.list_users": "users.view", "admin_users.create_user": "users.create",

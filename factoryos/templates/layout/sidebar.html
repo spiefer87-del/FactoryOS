@@ -63,6 +63,12 @@
             </a>
         </li>{% endif %}
 
+        {% if can_access('notifications.index') %}<li>
+            <a class="{{ 'active' if request.blueprint=='notifications' }}" href="{{ url_for('notifications.index') }}">
+                <span class="sidebar-icon">🔔</span> Benachrichtigungen
+            </a>
+        </li>{% endif %}
+
         {% if can_access('activity.list') %}<li>
             <a class="{% if request.blueprint == 'activity' %}active{% endif %}"
                href="{{ url_for('activity.list') }}">

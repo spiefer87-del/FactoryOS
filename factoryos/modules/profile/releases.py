@@ -5,6 +5,17 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.6",
+        "date": "16.12.2026",
+        "title": "Persönliche Benachrichtigungen",
+        "summary": "Die Glocke neben dem Profil zeigt die Zahl der ungelesenen Meldungen.",
+        "changes": (
+            ("Zuständigkeiten", "Die QS kann Empfänger für überfällige Prüfungen festlegen. Administratoren können offene Maschinenstörungen einem Empfänger zuweisen."),
+            ("Posteingang", "Öffnet das betreffende Messmittel oder die Maschine direkt aus der Meldung. Nicht mehr aktuelle Meldungen wandern in den Verlauf."),
+            ("Telegram", "Sobald der Firmenbot eingerichtet ist, könnt ihr den privaten Versand für eure Bereiche einzeln aktivieren."),
+        ),
+    },
+    {
         "version": "1.5.1",
         "date": "16.12.2026",
         "title": "Prüfmittelgruppen selbst verwalten",

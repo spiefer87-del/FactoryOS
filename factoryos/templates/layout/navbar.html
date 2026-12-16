@@ -21,6 +21,16 @@
 
 
     <div class="navbar-right">
+        {% if current_user.is_authenticated and can_access('notifications.index') %}
+        {% set total = notification_count() %}
+        <a id="nt-bell" href="{{ url_for('notifications.index') }}" data-count-url="{{ url_for('notifications.count') }}"
+           title="Benachrichtigungen" aria-label="Benachrichtigungen · {{ total }} ungelesen">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 9a6 6 0 0 0-12 0c0 5-2.5 6-2.5 8h17C20.5 15 18 14 18 9ZM10 20a2.3 2.3 0 0 0 4 0M12 1.5V3"/>
+            </svg>
+            <span {% if not total %}hidden{% endif %}>{{ '99+' if total>99 else total }}</span>
+        </a>
+        {% endif %}
 
         {% if current_user.is_authenticated %}<a class="navbar-user profile-entry" href="{{ url_for('profile.settings') }}" title="Mein Profil und persönliche Einstellungen"><span>{{ current_user.username }}</span><small>Mein Profil</small></a>{% endif %}
 

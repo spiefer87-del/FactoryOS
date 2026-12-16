@@ -1,0 +1,17 @@
+{% extends 'layout/base.html' %}
+{% block content %}
+<div class="nt">
+    <header>
+        <div><h1>Benachrichtigungen</h1>
+        {% if online %}<p>Zuletzt geprüft am {{ activity_time(monitor.last_scan) }}</p>
+        {% else %}<p class="nt-alert">Keine aktuelle Prüfung. Bitte den Benachrichtigungsdienst prüfen lassen.</p>{% endif %}</div>
+    </header>
+    <nav aria-label="Benachrichtigungen">
+        {% for endpoint,name in [('index','Posteingang'),('recipients','Zuständigkeiten'),('channel','Telegram')] if endpoint!='recipients' or managers %}
+        <a class="nt-link" {% if request.endpoint=='notifications.'~endpoint %}aria-current="page"{% endif %}
+           href="{{ url_for('.recipients',topic=managers[0]) if endpoint=='recipients' else url_for('.'~endpoint) }}">{{ name }}</a>
+        {% endfor %}
+    </nav>
+    {% block panel %}{% endblock %}
+</div>
+{% endblock %}

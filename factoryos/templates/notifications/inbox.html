@@ -1,0 +1,55 @@
+{% extends 'notifications/base.html' %}
+{% block panel %}
+{% if default_missing %}<div class="nt-tip">Für Messmittel fehlt ein gültiger Standardempfänger. Ohne Einzelzuordnung bleibt die Meldung aus.
+<a class="nt-link" href="{{ url_for('.recipients',topic='gauges') }}">Empfänger festlegen</a></div>{% endif %}
+<a class="nt-tip" hidden id="nt-refresh" href="{{ url_for('.index') }}">Änderungen verfügbar · Posteingang aktualisieren</a>
+<section class="nt-card">
+<div class="nt-row">
+    <div class="nt-options">
+        {% for key, label in [('open','Aktuell'),('unread','Ungelesen'),('history','Verlauf')] %}
+        <a class="nt-link" href="{{ url_for('.index',show=key) }}" {% if mode==key %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </div>
+    {% if mode!='history' and page.total %}
+    <form method="post" action="{{ url_for('.read') }}">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        <input type="hidden" name="id" value="all">
+        <button class="nt-text">Alle als gelesen markieren</button>
+    </form>
+    {% endif %}
+</div>
+{% for item in page.items %}
+<article class="nt-entry {{ 'nt-new' if not item.read_at and not item.resolved_at }}">
+    <div class="nt-row"><small>{{ topics[item.topic] }} · {{ activity_time(item.created_at) }}</small>
+    {% if item.resolved_at %}<small>Beendet · {{ activity_time(item.resolved_at) }}</small>
+    {% elif not item.read_at %}<strong class="nt-pill">Neu</strong>{% endif %}</div>
+    <h2>{{ item.title }}</h2>
+    <p>{{ item.body }}</p>
+    {% if item.delivery in ['failed','retry'] and not item.resolved_at %}
+    <p class="nt-alert">{{ 'Telegram-Versand fehlgeschlagen.' if item.delivery=='failed' else 'Telegram wird erneut versucht.' }}</p>
+    {% endif %}
+    <form class="nt-actions" method="post" action="{{ url_for('.read') }}">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        <input type="hidden" name="id" value="{{ item.id }}">
+        <input type="hidden" name="show" value="{{ mode }}">
+        <button class="btn-secondary" name="action" value="open">{{ 'Messmittel' if item.topic=='gauges' else 'Maschine' }} öffnen</button>
+        {% if not item.resolved_at %}
+        <button class="nt-text" name="action" value="{{ 'unread' if item.read_at else 'read' }}">{{ 'Als ungelesen markieren' if item.read_at else 'Als gelesen markieren' }}</button>
+        {% endif %}
+    </form>
+</article>
+{% else %}
+<div class="nt-empty">
+    <h2>{{ 'Keine früheren Meldungen' if mode=='history' else 'Alles gelesen' if mode=='unread' else 'Keine aktuellen Meldungen' }}</h2>
+    <p>{{ 'Hier stehen Meldungen, die für dich nicht mehr aktuell sind.' if mode=='history' else 'Hier erscheinen die dir zugeordneten Meldungen.' }}</p>
+</div>
+{% endfor %}
+{% if page.pages>1 %}
+<div class="nt-row">
+    {% if page.has_prev %}<a class="nt-link" href="{{ url_for('.index',show=mode,page=page.prev_num) }}">← Zurück</a>{% endif %}
+    Seite {{ page.page }} von {{ page.pages }}
+    {% if page.has_next %}<a class="nt-link" href="{{ url_for('.index',show=mode,page=page.next_num) }}">Weiter →</a>{% endif %}
+</div>
+{% endif %}
+</section>
+{% endblock %}

@@ -34,6 +34,10 @@ href="/static/css/qm_builder.css">
 <script id="factoryos-preferences-data" type="application/json">{{ ui_preferences_boot|tojson }}</script>
 <script src="{{ url_for('static', filename='js/user_preferences.js') }}"></script>
 {% endif %}
+{% if current_user.is_authenticated and can_access('notifications.index') %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/notifications.css',v='16') }}">
+<script defer src="{{ url_for('static',filename='js/notifications.js',v='16') }}"></script>
+{% endif %}
 </head>
 
 <body{% if ui_preferences_boot %} data-ui-density="{{ ui_preferences_boot.sections.appearance['values'].density }}" data-ui-accent="{{ ui_preferences_boot.sections.appearance['values'].accent }}"{% endif %}>

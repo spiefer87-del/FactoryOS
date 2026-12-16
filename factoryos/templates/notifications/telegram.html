@@ -1,0 +1,34 @@
+{% extends 'notifications/base.html' %}
+{% block panel %}
+<section class="nt-card">
+    <h2>Telegram · {{ 'Verbunden' if link else 'Nicht verbunden' }}</h2>
+    <p>Du erhältst neue Meldungen auch bei geschlossener App. Telegram erhält die Art der Meldung und bei Prüfungen die Prüfart. Namen, Nummern und Details bleiben in FactoryOS.</p>
+    {% if not ready %}
+    <div class="nt-tip">{{ 'Der Bot ist noch nicht eingerichtet. Die Administration kann ihn auf dem Server aktivieren.' if monitor and monitor.telegram_status=='off' else 'Der Bot ist derzeit nicht erreichbar. Bitte den Dienst und die Bot-Konfiguration prüfen lassen.' }}</div>
+    {% endif %}
+    {% if not available %}<p>Für dein Konto sind keine Benachrichtigungsbereiche verfügbar.</p>
+    {% elif ready or link %}
+    <form method="post">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        {% if not link %}
+        <ol>
+            <li><a class="nt-link" href="https://t.me/{{ monitor.bot_name }}" target="_blank" rel="noopener noreferrer">@{{ monitor.bot_name }} öffnen</a> und im privaten Chat <strong>/start</strong> senden.</li>
+            <li>Auf den nächsten Prüflauf warten. Nur den Code aus deinem eigenen Chat verwenden und niemals weitergeben.</li>
+        </ol>
+        <label>Einmalcode · 10 Minuten gültig<input type="text" name="code" required maxlength="16" minlength="16" autocomplete="one-time-code"></label>
+        {% endif %}
+        <fieldset><legend>Über Telegram empfangen</legend>
+        {% for key in available %}<label class="nt-check"><input type="checkbox" name="{{ key }}" value="1" {{ 'checked' if not link or link|attr(key) }}> {{ topics[key] }}</label>{% endfor %}
+        </fieldset>
+        <button class="btn-primary" name="action" value="{{ 'save' if link else 'pair' }}">{{ 'Auswahl speichern' if link else 'Telegram aktivieren' }}</button>
+    </form>
+    {% endif %}
+    {% if link %}
+    <form method="post" class="nt-rule">
+        <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+        <button name="action" value="unlink" class="btn-secondary">Verbindung trennen</button>
+        <p>Du kannst auch <strong>/stop</strong> im privaten Bot-Chat senden. Deine Meldungen in der App bleiben erhalten.</p>
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

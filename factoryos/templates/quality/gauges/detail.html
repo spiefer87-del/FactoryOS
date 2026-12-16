@@ -5,6 +5,7 @@
 {% block actions %}
 {% if can_access('quality_gauges.gauge_label') %}<a class="btn-secondary" href="{{ url_for('.gauge_label',gauge_id=gauge.id) }}">QR-Etikett · PDF</a>{% endif %}
 {% if can_edit %}
+<a class="btn-secondary" href="{{ url_for('notifications.recipients',topic='gauges',target=gauge.id) }}">Benachrichtigung einrichten</a>
 <a class="btn-primary" href="{{ url_for('.gauge_calibration_new',gauge_id=gauge.id) }}">{{ 'Kalibrierung erfassen' if schedule(gauge) else 'Prüfart zuordnen' }}</a>
 <a class="btn-secondary" href="{{ url_for('.gauge_edit',gauge_id=gauge.id) }}">Bearbeiten</a>
 {% endif %}
