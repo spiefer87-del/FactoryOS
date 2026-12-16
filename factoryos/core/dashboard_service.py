@@ -24,7 +24,7 @@ CATALOG=(
  ('booking','Produktion','Maschinen-Timeline','⏱','production.booking_dashboard','Maschinenzustände und Bedienung'),
  ('errors','Produktion','Fehlermeldungen','⚠','tool_error.dashboard','Werkzeugfehler und Maßnahmen'),
  ('inspection_plans','Qualität','Prüfpläne','📐','inspection.dashboard','Prüfpläne und Revisionen'),
- ('gauges','Qualität','Prüfmittel','🧪','quality_gauges.gauge_home','Prüfmittelverwaltung'),
+ ('gauges','Qualität','Messmittel','🧰','quality_gauges.gauge_home','Messmittel und Kalibriertermine'),
  ('activity','Weitere Bereiche','Aktivitäten','📖','activity.list','Änderungsprotokoll'),
  ('admin','Weitere Bereiche','Administration','⚙','admin.dashboard','Administration entsprechend deinen Rechten'),
  ('profile','Weitere Bereiche','Mein Profil','👤','profile.settings','Persönliche Einstellungen'),

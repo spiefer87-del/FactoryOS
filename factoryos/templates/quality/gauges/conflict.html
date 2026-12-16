@@ -1,0 +1,3 @@
+{% extends 'quality/gauges/base.html' %}
+{% block title %}Änderung nicht gespeichert{% endblock %}
+{% block main %}<a class="btn-primary" href="{{ url_for('.gauge_detail',gauge_id=gauge_id) }}">Aktuellen Stand öffnen</a>{% endblock %}

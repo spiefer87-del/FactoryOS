@@ -21,6 +21,10 @@ class Gauge(db.Model):
     serial_no = db.Column(db.String(100))
 
     location = db.Column(db.String(100))
+    measuring_range = db.Column(db.String(100))
+    resolution = db.Column(db.String(100))
+    comment = db.Column(db.Text)
+    revision = db.Column(db.Integer, nullable=False, default=1, server_default="1")
 
     status = db.Column(
         db.String(20),
@@ -70,6 +74,10 @@ class GaugeCalibration(db.Model):
     certificate_no = db.Column(db.String(100))
 
     note = db.Column(db.Text)
+    laboratory = db.Column(db.String(150))
+    recorded_by = db.Column(db.String(100))
+    certificate_size = db.Column(db.Integer)
+    certificate_pdf = db.deferred(db.Column(db.LargeBinary))
 
     created_at = db.Column(
         db.DateTime,

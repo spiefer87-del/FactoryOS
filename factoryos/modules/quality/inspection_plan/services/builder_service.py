@@ -8,6 +8,7 @@ from factoryos.extensions import db
 from ..definitions import STATUS_LABELS
 from ..models import QualityInspectionCheck
 from .change_log_service import log_change
+from factoryos.modules.quality.gauges.calibration_service import usable
 
 
 class PlanValidation(ValueError):
@@ -103,8 +104,8 @@ def readiness_errors(version):
             for check in section.gauge_checks:
                 if not check.name or not check.method or not check.gauge or check.gauge.status!='active':
                     errors[f'gauge-{check.id}']=f'{prefix}: Merkmal, Methode oder aktives Prüfmittel fehlt.'
-                elif check.gauge.next_calibration and check.gauge.next_calibration < date.today():
-                    errors[f'gauge-{check.id}']=f'{prefix}: Prüfmittel {check.gauge.gauge_no} ist zur Kalibrierung fällig.'
+                elif not usable(check.gauge):
+                    errors[f'gauge-{check.id}']=f'{prefix}: Messmittel {check.gauge.gauge_no} hat keinen gültigen Kalibriertermin.'
         else:
             if not section.checks: errors[f'section-{section.id}']=f'{prefix}: Prüfmerkmale mit Annahmekriterien fehlen.'
             for check in section.checks:

@@ -1,0 +1,62 @@
+{% extends 'quality/gauges/base.html' %}
+{% from 'quality/gauges/forms.html' import options, badge with context %}
+{% block title %}Messmittel{% endblock %}
+{% block subtitle %}<p>Kalibriertermine und Einsatzstatus · Stand {{ display_date(today) }}</p>{% endblock %}
+{% block actions %}
+{% if can_edit %}<a class="btn-primary" href="{{ url_for('.gauge_new') }}">+ Messmittel anlegen</a>{% endif %}
+{% endblock %}
+{% block main %}
+<nav class="mg-cards" aria-label="Schnellfilter für den Gesamtbestand">
+    {% for key, label in [('all','Gesamtbestand'),('overdue','Überfällig'),('warning','Binnen 30 Tagen'),('unknown','Ohne Termin'),('blocked','Gesperrt')] %}
+    {% set active = filters.due==key or (key=='blocked' and filters.state=='blocked') or (key=='all' and not filters.state and not filters.due) %}
+    <a class="mg-stat mg-{{ key }}" {% if active %}aria-current="true"{% endif %}
+       href="{{ url_for('.gauge_home') if key=='all' else url_for('.gauge_home',state='blocked') if key=='blocked' else url_for('.gauge_home',state='active',due=key) }}">
+        <strong>{{ counts[key] }}</strong>{{ label }}
+    </a>
+    {% endfor %}
+</nav>
+<p class="mg-muted">Terminzähler für aktive Messmittel einschließlich heute.</p>
+<section class="mg-panel">
+    <form method="get" class="mg-filter">
+        <label>Suche<input type="search" name="q" value="{{ filters.q }}" placeholder="Nummer, Name, Seriennummer …"></label>
+        <button type="button" class="btn-secondary mg-toggle" hidden aria-expanded="true" aria-controls="mg-filters">Weitere Filter</button>
+        <div id="mg-filters">
+        <label>Art<select name="kind"><option value="">Alle Arten</option>{% for kind in kinds %}<option {% if filters.kind==kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+        <label>Standort<select name="site"><option value="">Alle Standorte</option>{% for site in sites %}<option {% if filters.site==site %}selected{% endif %}>{{ site }}</option>{% endfor %}</select></label>
+        <label>Status<select name="state"><option value="">Alle Status</option>{{ options(states.items(),filters.state) }}</select></label>
+        <label>Kalibrierung<select name="due"><option value="">Alle Termine</option>{{ options(due_labels.items(),filters.due) }}</select></label>
+        </div>
+        <div class="mg-actions mg-wide">
+            <button class="btn-primary">Filtern</button>
+            <a class="btn-secondary" href="{{ url_for('.gauge_home') }}">Zurücksetzen</a>
+            <button class="btn-secondary mg-push" formaction="{{ url_for('.gauge_export') }}">Auswahl als CSV</button>
+        </div>
+    </form>
+    <div class="mg-summary">{{ gauges|length }} von {{ counts.all }} Messmitteln</div>
+    {% if gauges %}
+    <div class="fos-table-wrapper">
+        <div class="fos-table-container">
+            <table class="fos-table" id="gauge-list">
+                <thead><tr><th>Messmittel-Nr.</th><th>Bezeichnung</th><th>Nächster Termin</th><th>Status</th>
+                    {% if can_edit %}<th>Aktion</th>{% endif %}<th>Standort</th><th>Art</th><th>Seriennummer</th><th>Hersteller</th></tr></thead>
+                <tbody>
+                {% for g in gauges %}
+                    <tr>
+                        <td><a class="table-main-link" href="{{ url_for('.gauge_detail',gauge_id=g.id) }}">{{ g.gauge_no or 'Nr. fehlt' }}</a></td>
+                        <td>{{ g.name or '–' }}</td>
+                        <td class="mg-due">{{ display_date(g.next_calibration) }}</td>
+                        <td>{{ badge(g,due[g.id]) }}</td>
+                        {% if can_edit %}<td class="mg-cal"><a class="btn-secondary" href="{{ url_for('.gauge_calibration_new',gauge_id=g.id) }}">Kalibrieren</a></td>{% endif %}
+                        <td class="mg-site">{{ g.location or '–' }}</td><td class="mg-extra">{{ g.gauge_type or '–' }}</td><td class="mg-extra">{{ g.serial_no or '–' }}</td><td class="mg-extra">{{ g.manufacturer or '–' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="fos-pagination" data-table="gauge-list"></div>
+    </div>
+    {% else %}
+    <p>{{ 'Keine passenden Messmittel gefunden.' if counts.all else 'Noch keine Messmittel erfasst.' }}</p>
+    {% endif %}
+</section>
+{% endblock %}

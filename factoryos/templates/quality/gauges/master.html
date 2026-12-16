@@ -1,0 +1,37 @@
+{% extends 'quality/gauges/base.html' %}
+{% from 'quality/gauges/forms.html' import token with context %}
+{% block title %}{{ 'Messmittel bearbeiten' if gauge else 'Messmittel anlegen' }}{% endblock %}
+{% block main %}
+<form class="mg-panel mg-grid" method="post">
+    {{ token(gauge) }}
+    {% for key,(title,limit) in fields.items() if key != 'comment' %}
+    <label>{{ title }}{% if key in ['name','gauge_no'] %} *{% endif %}
+        <input name="{{ key }}" maxlength="{{ limit }}" value="{{ values.get(key) or '' }}"
+               {% if key in ['name','gauge_no'] %}required{% endif %}
+               {% if (key=='gauge_no' and gauge and gauge.gauge_no) or (key=='name' and linked) %}readonly{% endif %}
+               {% if key in ['location','gauge_type'] %}list="mg-{{ key }}"{% endif %}
+               {% if key=='measuring_range' %}placeholder="z. B. 0–150 mm"{% elif key=='resolution' %}placeholder="z. B. 0,01 mm"{% endif %}>
+        {% if key=='gauge_no' and not gauge %}<small>Die Nummer bleibt nach der Anlage fest.</small>{% endif %}
+        {% if key=='name' and linked %}<small>In einem Prüfplan verwendet. Die Bezeichnung bleibt erhalten.</small>{% endif %}
+    </label>
+    {% endfor %}
+    <datalist id="mg-gauge_type">{% for choice in gauge_types %}<option value="{{ choice }}">{% endfor %}</datalist>
+    <datalist id="mg-location">{% for site in sites if site %}<option value="{{ site }}">{% endfor %}</datalist>
+    <label>Kalibrierintervall in Monaten *
+        <input type="number" name="calibration_interval" value="{{ values.get('calibration_interval',12) or '' }}" required min="1" max="120" data-interval>
+    </label>
+    {% if not gauge %}
+    <label>Letzte bestandene Kalibrierung
+        <input type="date" name="last_calibration" max="{{ today }}" value="{{ values.get('last_calibration','') }}" data-cal-date>
+    </label>
+    <p class="mg-info mg-wide" data-due>Für neue Geräte ohne Termin bitte nach dem Anlegen die erste Kalibrierung eintragen.</p>
+    {% else %}
+    <p class="mg-info">Ein neues Intervall gilt ab der nächsten Kalibrierung. Der aktuelle Termin bleibt erhalten.</p>
+    {% endif %}
+    <label class="mg-wide">Hinweise<textarea name="comment" rows="3" maxlength="2000">{{ values.get('comment') or '' }}</textarea></label>
+    <div class="mg-actions mg-wide">
+        <button class="btn-primary">Speichern</button>
+        <a class="btn-secondary" href="{{ url_for('.gauge_detail',gauge_id=gauge.id) if gauge else url_for('.gauge_home') }}">Abbrechen</a>
+    </div>
+</form>
+{% endblock %}

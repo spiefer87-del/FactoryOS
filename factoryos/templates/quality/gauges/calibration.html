@@ -1,0 +1,26 @@
+{% extends 'quality/gauges/base.html' %}
+{% from 'quality/gauges/forms.html' import token, options with context %}
+{% block title %}Kalibrierung erfassen{% endblock %}
+{% block subtitle %}<p>{{ gauge.gauge_no }} · {{ gauge.name }} · {{ gauge.location or 'Standort offen' }}</p>{% endblock %}
+{% block main %}
+<form class="mg-panel mg-grid" method="post">
+    {{ token(gauge) }}
+    <input type="hidden" value="{{ gauge.calibration_interval or '' }}" data-interval>
+    <label>Kalibriert am *
+        <input type="date" name="calibration_date" required min="{{ gauge.last_calibration or '' }}" max="{{ today }}" value="{{ values.get('calibration_date',today) }}" data-cal-date>
+    </label>
+    <label>Ergebnis *
+        <select name="result" required><option value="">Bitte auswählen</option>{{ options(results.items(),values.get('result')) }}</select>
+    </label>
+    <div class="mg-info mg-wide" data-due role="status">Der Termin wird nach dem Speichern berechnet. Bei „Nicht bestanden“ wird das Messmittel gesperrt.</div>
+    <label>Prüfstelle / Labor<input name="laboratory" maxlength="150" value="{{ values.get('laboratory','') }}"></label>
+    <label>Zertifikatsnummer<input name="certificate_no" maxlength="100" value="{{ values.get('certificate_no','') }}"></label>
+    <label class="mg-wide">Bemerkung<textarea name="note" rows="3" maxlength="2000">{{ values.get('note','') }}</textarea></label>
+    <p class="mg-muted mg-wide">Einträge bleiben im Verlauf erhalten. Das PDF kannst du nach dem Speichern ergänzen.
+    {% if gauge.status=='inactive' %}Dieses Messmittel bleibt bei bestandener Prüfung außer Betrieb, bis du es aktivierst.{% endif %}</p>
+    <div class="mg-actions mg-wide">
+        <button class="btn-primary">Kalibrierung speichern</button>
+        <a class="btn-secondary" href="{{ url_for('.gauge_detail',gauge_id=gauge.id) }}">Abbrechen</a>
+    </div>
+</form>
+{% endblock %}

@@ -230,3 +230,4 @@ FIELD_LABELS = {'action': 'Aktion',
  'workflow_status': 'Workflow'}
 
 FIELD_LABELS["calibration_id"]="Kalibrierung"
+FIELD_LABELS.update({"measuring_range": "Messbereich", "resolution": "Auflösung", "laboratory": "Prüfstelle"})

@@ -1,0 +1,89 @@
+{% extends 'quality/gauges/base.html' %}
+{% from 'quality/gauges/forms.html' import token, badge with context %}
+{% block title %}{{ gauge.gauge_no }} · {{ gauge.name }}{% endblock %}
+{% block subtitle %}{{ badge(gauge,due) }}{% endblock %}
+{% block actions %}
+{% if can_access('quality_gauges.gauge_label') %}<a class="btn-secondary" href="{{ url_for('.gauge_label',gauge_id=gauge.id) }}">QR-Etikett · PDF</a>{% endif %}
+{% if can_edit %}
+<a class="btn-primary" href="{{ url_for('.gauge_calibration_new',gauge_id=gauge.id) }}">Kalibrierung erfassen</a>
+<a class="btn-secondary" href="{{ url_for('.gauge_edit',gauge_id=gauge.id) }}">Bearbeiten</a>
+{% endif %}
+{% endblock %}
+{% block main %}
+{% if not usable(gauge) %}
+<div class="mg-alert">Aktuell nicht für neue Prüfpläne einsetzbar.
+{% if gauge.status=='blocked' %} Vor dem Einsatz erneut erfolgreich kalibrieren. Bitte die unten aufgeführten Prüfpläne prüfen.
+{% elif gauge.status!='active' %} Status prüfen.
+{% elif due=='overdue' %} Kalibrierung seit {{ display_date(gauge.next_calibration) }} fällig.
+{% else %} Ein gültiger Kalibriertermin fehlt.{% endif %}</div>
+{% endif %}
+<section class="mg-panel">
+    <h2>Stammdaten</h2>
+    <dl class="mg-spec">
+        {% for label,value in [('Nächste Kalibrierung', display_date(gauge.next_calibration)),('Zuletzt kalibriert',display_date(gauge.last_calibration)),
+             ('Intervall', (gauge.calibration_interval|string ~ ' Monate') if gauge.calibration_interval else '–'),
+             ('Standort',gauge.location),('Art',gauge.gauge_type),('Hersteller',gauge.manufacturer),
+             ('Seriennummer',gauge.serial_no),('Messbereich',gauge.measuring_range),('Auflösung',gauge.resolution)] %}
+        <div><dt>{{ label }}</dt><dd>{{ value or '–' }}</dd></div>
+        {% endfor %}
+    </dl>
+    {% if gauge.comment %}<p class="mg-note">{{ gauge.comment }}</p>{% endif %}
+    {% if can_edit %}
+    <details>
+        <summary>Status ändern</summary>
+        <form class="mg-grid" method="post" action="{{ url_for('.gauge_update_status',gauge_id=gauge.id) }}">
+            {{ token(gauge) }}
+            <label>Neuer Status<select name="status" required>
+                <option value="">Bitte auswählen</option>
+                {% for code,label in states.items() if code != gauge.status and (gauge.status!='blocked' or code=='inactive') and (code!='active' or due in ['ok','warning']) %}
+                <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select></label>
+            <label>Begründung *<input name="reason" required maxlength="500"></label>
+            <small class="mg-wide">Bei einer Sperre entfällt der nächste Termin. Zur erneuten Freigabe ist eine bestandene Kalibrierung nötig.</small>
+            <div class="mg-actions"><button class="btn-secondary">Status speichern</button></div>
+        </form>
+    </details>
+    {% endif %}
+</section>
+<section class="mg-panel">
+    <h2>Kalibrierverlauf · {{ entries|length }}</h2>
+    {% for entry in entries %}
+    <article class="mg-entry">
+        <div class="mg-actions">
+            <strong>{{ display_date(entry.calibration_date) }}</strong>
+            <span class="mg-badge {{ 'mg-ok' if entry.result=='ok' else 'mg-blocked' if entry.result=='failed' else '' }}">{{ results.get(entry.result,entry.result or 'Ohne Ergebnis') }}</span>
+            {% if entry.next_calibration %}<span>Folgetermin {{ display_date(entry.next_calibration) }}</span>{% endif %}
+        </div>
+        {% if entry.laboratory or entry.certificate_no %}<p>{{ entry.laboratory or 'Prüfstelle offen' }} · Zertifikat {{ entry.certificate_no or 'ohne Nummer' }}</p>{% endif %}
+        {% if entry.note %}<p class="mg-note">{{ entry.note }}</p>{% endif %}
+        {% if entry.recorded_by %}<p class="mg-muted">Erfasst von {{ entry.recorded_by }} · {{ activity_time(entry.created_at) }}</p>{% endif %}
+        {% if entry.certificate_size %}
+        {% if can_access('quality_gauges.gauge_certificate') %}
+        <a class="btn-secondary" href="{{ url_for('.gauge_certificate',gauge_id=gauge.id,entry_id=entry.id) }}">Zertifikat als PDF</a>
+        {% else %}Zertifikat hinterlegt{% endif %}
+        {% elif can_edit %}
+        <details><summary>Zertifikat hinterlegen</summary>
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('.gauge_upload',gauge_id=gauge.id,entry_id=entry.id) }}" data-certificate>
+                {{ token(gauge) }}
+                <label>PDF bis 8 MB · Die Datei bleibt diesem Eintrag zugeordnet.<input type="file" name="document" required accept="application/pdf,.pdf"></label>
+                <p role="alert"></p>
+                <button class="btn-secondary">PDF speichern</button>
+            </form>
+        </details>
+        {% endif %}
+    </article>
+    {% else %}<p>Noch keine Kalibrierungen dokumentiert.</p>{% endfor %}
+    {% if gauge.last_calibration and not entries %}<p class="mg-muted">Das letzte Kalibrierdatum wurde als Stammdatum übernommen.</p>{% endif %}
+</section>
+<section class="mg-panel">
+    <h2>Verwendung in Prüfplänen</h2>
+    {% for check in checks %}
+    {% set v = check.section.version %}
+    <div class="mg-entry mg-actions">
+        <a class="table-main-link" href="{{ url_for('inspection.quality_version_edit',plan_id=v.plan_id,version_id=v.id,_anchor='section-' ~ check.section_id) }}">Prüfplan {{ v.plan.article.article_no if v.plan.article else v.plan_id }} · Rev. {{ v.revision }}</a>
+        <span>{{ plan_states.get(v.status,v.status) }} · {{ check.name }}</span>
+    </div>
+    {% else %}<p>Dieses Messmittel ist keiner Lehrenprüfung zugeordnet.</p>{% endfor %}
+</section>
+{% endblock %}

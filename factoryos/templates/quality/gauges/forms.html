@@ -1,0 +1,18 @@
+{% macro token(gauge=none) %}
+<input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+{% if gauge %}<input type="hidden" name="revision" value="{{ gauge.revision }}">{% endif %}
+{% endmacro %}
+{% macro options(pairs, value) %}
+{% for code, label in pairs %}<option value="{{ code }}" {% if code==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+{% endmacro %}
+{% macro badge(g, due) %}
+{% if g.status == 'active' %}
+    {% set days = (g.next_calibration - today).days if g.next_calibration else none %}
+    <span class="mg-badge mg-{{ due }}">
+    {% if due == 'warning' %}{{ 'Heute fällig' if days==0 else 'Morgen fällig' if days==1 else 'In ' ~ days ~ ' Tagen fällig' }}
+    {% elif due == 'overdue' %}{{ -days }} {{ 'Tag' if days==-1 else 'Tage' }} überfällig
+    {% elif due == 'ok' %}Aktiv · im Zeitplan
+    {% else %}Ohne Termin{% endif %}
+    </span>
+{% else %}<span class="mg-badge mg-{{ g.status }}">{{ states.get(g.status, 'Unbekannt') }}</span>{% endif %}
+{% endmacro %}

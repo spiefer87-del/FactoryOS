@@ -1,0 +1,20 @@
+{% extends "layout/base.html" %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/gauges.css',v='20261216') }}">
+{% endblock %}
+{% block content %}
+<div class="mg">
+    <header>
+        <div>
+            <a class="mg-back" href="{{ url_for('quality.dashboard') }}">← Qualität</a>
+            {% if request.endpoint != 'quality_gauges.gauge_home' %} / <a class="mg-back" href="{{ url_for('.gauge_home') }}">Messmittel</a>{% endif %}
+            <h1>{% block title %}{% endblock %}</h1>
+            {% block subtitle %}{% endblock %}
+        </div>
+        <div class="mg-actions">{% block actions %}{% endblock %}</div>
+    </header>
+    {% if error %}<p role="alert" class="mg-alert">{{ error }}</p>{% endif %}
+    {% block main %}{% endblock %}
+</div>
+<script defer src="{{ url_for('static',filename='js/gauges.js',v='20261216') }}"></script>
+{% endblock %}

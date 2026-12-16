@@ -78,13 +78,14 @@ def quality_save_measurement(section_id):
 @login_required
 def quality_save_gauge(section_id):
     from factoryos.modules.quality.gauges.models import Gauge
+    from factoryos.modules.quality.gauges.calibration_service import usable
     section=QualityInspectionSection.query.get_or_404(section_id)
     if section.section_type!='gauge':abort(400)
     check_id=request.form.get('gauge_check_id',type=int)
     check=QualityInspectionGaugeCheck.query.filter_by(id=check_id,section_id=section.id).first_or_404() if check_id else None
     errors={};name=text(request.form,'name','Merkmal',200,errors,True);method=text(request.form,'method','Methode / Annahmekriterium',200,errors,True)
     gauge=Gauge.query.filter_by(id=request.form.get('gauge_id',type=int),status='active').first()
-    if not gauge:errors['gauge_id']='Prüfmittel: Bitte ein aktives Prüfmittel aus dem Stamm auswählen.'
+    if not usable(gauge):errors['gauge_id']='Bitte ein aktives Messmittel mit gültigem Kalibriertermin auswählen.'
     if errors:return render_editor(section.version,errors,dict(request.form),'gauge-'+str(check.id if check else 'new-'+str(section.id)),422)
     if not check:
         check=QualityInspectionGaugeCheck(section=section,sort_order=max([c.sort_order or 0 for c in section.gauge_checks]+[0])+1);db.session.add(check)
