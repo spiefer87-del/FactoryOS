@@ -1,0 +1,23 @@
+{# Shared by the drawing dialog and the manual editors in both QM modules. #}
+{% macro measurement_fields(group, point=none, submitted=none, errors=none) -%}
+{% for key,label,limit,initial in [
+    ('name', 'Merkmal (optional)', 200, ''),
+    ('target_value', 'Sollwert', 50, ''),
+    ('tolerance_minus', 'Toleranz minus', 50, '0,2'),
+    ('tolerance_plus', 'Toleranz plus', 50, '0,2'),
+    ('unit', 'Einheit', 20, 'mm')
+] %}
+    {% set id = group ~ '-' ~ key %}
+    {% set value = submitted.get(key, '') if submitted is not none else ((point|attr(key) or '') if point else initial) %}
+    {% set error = errors.get(key) if errors else none %}
+    <div class="qm-field"{% if group == 'qm-marker' and not key.startswith('tolerance_') %} style="grid-column:1 / -1"{% endif %}>
+        <label for="{{ id }}">{{ label }}</label>
+        <input id="{{ id }}" name="{{ key }}" maxlength="{{ limit }}" value="{{ value }}"
+               {% if key != 'name' %}required{% endif %}
+               {% if key.startswith('tolerance_') %}inputmode="decimal"{% endif %}
+               {% if key == 'unit' %}data-qm-unit autocomplete="off"{% endif %}
+               {% if error %}aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+        {% if error %}<span class="qm-field-error" id="{{ id }}-error">{{ error }}</span>{% endif %}
+    </div>
+{% endfor %}
+{%- endmacro %}

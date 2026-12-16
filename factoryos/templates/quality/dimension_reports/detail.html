@@ -60,7 +60,7 @@
                 <label for="report-placement">Prüfmerkmal auswählen</label>
                 <select id="report-placement">
                     <option value="">Neues Prüfmaß anlegen</option>
-                    {% for point in unmarked %}<option value="{{ point.id }}" data-name="{{ point.name }}">Nr. {{ point.sort_order }} · {{ point.name }}</option>{% endfor %}
+                    {% for point in unmarked %}<option value="{{ point.id }}" data-name="{{ point.name }}">Nr. {{ point.sort_order }}{% if point.name %} · {{ point.name }}{% endif %}</option>{% endfor %}
                 </select>
                 <small role="status">Prüfmerkmal wählen und die passende Stelle in der Zeichnung anklicken.</small>
             </div>
@@ -112,5 +112,5 @@
     <a class="btn-danger" href="{{ url_for('dimension_reports.delete_report', report_id=report.id) }}">Maßbericht löschen</a>
 </div>
 {% endif %}
-<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261214-drawing-actions') }}"></script>
+<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261215-units') }}"></script>
 {% endblock %}

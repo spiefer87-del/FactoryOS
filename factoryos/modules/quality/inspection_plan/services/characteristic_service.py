@@ -19,7 +19,7 @@ def add_characteristic(section, form):
 
     characteristic = QualityInspectionCharacteristic(
         section_id=section.id,
-        name=form.get("name"),
+        name=(form.get("name") or "").strip(),
         target_value=form.get("target_value"),
         tolerance_minus=form.get("tolerance_minus"),
         tolerance_plus=form.get("tolerance_plus"),
@@ -29,7 +29,7 @@ def add_characteristic(section, form):
 
     db.session.add(characteristic)
     section.version.is_dirty=True
-    log_change(section.version,"ADD_CHARACTERISTIC",f"Prüfmerkmal {characteristic.name} in {section.title} ergänzt")
+    log_change(section.version,"ADD_CHARACTERISTIC",f"Prüfmaß {characteristic.display_label} in {section.title} ergänzt")
     db.session.commit()
 
     return characteristic

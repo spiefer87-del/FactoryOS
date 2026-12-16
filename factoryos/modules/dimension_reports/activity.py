@@ -86,7 +86,7 @@ def drawing_saved(report, previous, stamp_count, keep):
 
 
 def point_event(report, point, action, changes=None):
-    fields = {"report_point": f"Nr. {point.sort_order} · {point.name}"}
+    fields = {"report_point": f"Nr. {point.sort_order}" + (f" · {point.name}" if point.name else "")}
     if action in ("measurement_remove", "stamp_delete"):
         fields["reading_count"] = sum(bool(v) for v in point.readings)
     fields.update(changes or {})

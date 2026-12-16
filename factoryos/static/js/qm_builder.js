@@ -33,6 +33,53 @@ let pressTimer = null
 let longPressTriggered = false
 
 document.addEventListener("DOMContentLoaded", function(){
+    // Keep the original text input as the only submitted value and as a no-JS fallback.
+    const units = [
+        ["mm", "Millimeter"], ["µm", "Mikrometer"], ["cm", "Zentimeter"],
+        ["m", "Meter"], ["in", "Zoll"], ["mil", "Tausendstel Zoll"],
+        ["ft", "Fuß"], ["°", "Grad"], ["mm²", "Quadratmillimeter"],
+        ["mm³", "Kubikmillimeter"], ["%", "Prozent"]
+    ];
+
+    function addUnitMenu(container) {
+        const input = container.querySelector("input[data-qm-unit]");
+        if (!input) return;
+        const menu = document.createElement("select");
+        menu.id = input.id + "-menu";
+        input.labels[0].htmlFor = menu.id;
+        input.setAttribute("aria-label", "Eigene Einheit");
+        input.placeholder = "Eigene Einheit eingeben";
+        for (const [symbol, label] of units) {
+            menu.add(new Option(symbol + " · " + label, symbol));
+        }
+        menu.add(new Option("Eigene Einheit …", ""));
+        input.before(menu);
+        let custom = "";
+        function render() {
+            input.type = menu.value ? "hidden" : "text";
+            input.required = !menu.value;
+            input.value = menu.value || custom;
+        }
+        function restore() {
+            menu.value = units.some(([symbol]) => symbol === input.value) ? input.value : "";
+            custom = menu.value ? "" : input.value;
+            render();
+        }
+        menu.addEventListener("change", () => {
+            if (input.type === "text") custom = input.value;
+            render();
+            if (!menu.value) input.focus({preventScroll: true});
+        });
+        input.form.addEventListener("reset", () => {
+            input.type = "text";
+            input.value = initial;
+            restore();
+        });
+        const initial = input.value;
+        restore();
+    }
+    document.querySelectorAll(".qm-plan input[data-qm-unit]").forEach(input => addUnitMenu(input.parentElement));
+
     const markerBase = document.querySelector(".qm-plan")?.dataset.markerBase;
     const placement = markerBase && document.getElementById("report-placement");
     const markerUrl = operation => `${markerBase || "/quality/inspection-plans"}/${operation}`;
@@ -140,7 +187,7 @@ document.addEventListener("DOMContentLoaded", function(){
                 const marker=section.querySelector(`.marker[data-id="${row.dataset.id}"] .marker-number`);
                 if(marker) marker.textContent=index+1;
                 const option = placement?.querySelector(`option[value="${row.dataset.id}"]`);
-                if (option) option.textContent = `Nr. ${index + 1} · ${option.dataset.name}`;
+                if (option) option.textContent = `Nr. ${index + 1}` + (option.dataset.name ? " · " + option.dataset.name : "");
                 const editor = document.getElementById(`measurement-${row.dataset.id}`)?.closest("details");
                 if(editor) editor.querySelector("summary").textContent = `Prüfmaß ${index + 1} bearbeiten`;
             });
@@ -187,7 +234,9 @@ document.addEventListener("DOMContentLoaded", function(){
             row.insertCell().textContent = "–";
             row.insertCell().textContent = "Offen";
         }
-        section.querySelector("[data-qm-add-measurement]").insertAdjacentHTML("beforebegin", data.measurement_editor);
+        const addForm = section.querySelector("[data-qm-add-measurement]");
+        addForm.insertAdjacentHTML("beforebegin", data.measurement_editor);
+        addUnitMenu(addForm.previousElementSibling);
 
         const readiness = document.querySelector("[data-qm-readiness]");
         if (readiness) {
@@ -575,6 +624,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
             if(autoOpen && autoOpen.checked){
 
+                characteristicForm.reset();
                 document.getElementById("posX").value =
                     coords.x
 
@@ -584,9 +634,9 @@ document.addEventListener("DOMContentLoaded", function(){
                 document.getElementById("sectionID").value =
                     img.dataset.section
 
-                document.getElementById(
-                    "characteristicModal"
-                ).style.display = "block"
+                const modal = document.getElementById("characteristicModal");
+                modal.style.display = "flex";
+                modal.scrollTop = 0;
             }
 
             // ==========================================
@@ -950,7 +1000,6 @@ document.addEventListener("DOMContentLoaded", function(){
                     const drawing = document.querySelector(`.drawing-img[data-section="${data.section_id}"]`);
                     showSavedMarker(drawing.closest(".drawing-wrapper"), data);
                     document.getElementById("characteristicModal").style.display = "none";
-                    characteristicForm.reset();
                 })
                 .catch(error => console.error(error))
             }

@@ -175,7 +175,8 @@ def report_pdf(report):
         if notes:
             body.append(paragraph("Bemerkungen", styles["Heading3"]))
             for point in notes:
-                body.append(paragraph(f"{point.sort_order}. {point.name}: {point.note}", styles["Normal"]))
+                label = f"{point.sort_order}. {point.name}" if point.name else f"Prüfmaß {point.sort_order}"
+                body.append(paragraph(f"{label}: {point.note}", styles["Normal"]))
     else:
         body.append(paragraph("Noch keine Messmerkmale erfasst.", styles["Normal"]))
     if report.drawing_name:

@@ -11,13 +11,14 @@ from sqlalchemy.orm import selectinload
 from factoryos.core.access_control import valid_csrf
 from factoryos.core.auth import has_permission, permission_required
 from factoryos.extensions import db
+from factoryos.core.measurement_defaults import QUICK_MEASUREMENT
 from factoryos.modules.masterdata.articles.models import Article
 from factoryos.modules.masterdata.tools.models import Tool
 
 from . import activity
 from .models import DimensionReport, DimensionResult
 from .service import (
-    LEGACY_DRAWING_SIZE, MEASUREMENT_FIELDS, REASONS, measurement_data,
+    LEGACY_DRAWING_SIZE, REASONS, measurement_data,
     prepare_drawing, read_readings, read_sample_count, result_status, transferred_markers,
 )
 
@@ -103,7 +104,7 @@ def fields_view(report, **extra):
                                         tool_id=tool_id, reason=report.reason, measured_on=report.measured_on.isoformat(),
                                         sample_count=report.sample_count)
     return render_template("quality/dimension_reports/detail.html", report=report, reasons=REASONS,
-                           measurement_fields=MEASUREMENT_FIELDS, result_status=result_status, metadata_fields=METADATA,
+                           result_status=result_status, metadata_fields=METADATA,
                            revision_token=report.revision, **choices, **extra)
 
 
@@ -398,7 +399,7 @@ def marker(report_id, operation):
         if operation in ("add_point", "create_characteristic_with_marker"):
             if not report.drawing_name or str(data.get("section_id")) != str(report_id):
                 abort(404)
-            values = measurement_data(data) if operation == "create_characteristic_with_marker" else {"name": "Neues Merkmal"}
+            values = measurement_data(data) if operation == "create_characteristic_with_marker" else dict(QUICK_MEASUREMENT)
             values["pos_x"] = number(data, "pos_x", width)
             values["pos_y"] = number(data, "pos_y", height)
             point = next_point(report, values)
@@ -410,7 +411,7 @@ def marker(report_id, operation):
             payload.update(number=point.sort_order, section_id=report_id,
                            measurement_editor=render_template(
                                "quality/dimension_reports/measurement.html", report=report, point=point,
-                               editable=True, measurement_fields=MEASUREMENT_FIELDS, revision_token=report.revision))
+                               editable=True, revision_token=report.revision))
         else:
             point_id = data.get("id")
             if not str(point_id).isascii() or not str(point_id).isdecimal() or len(str(point_id)) > 18:

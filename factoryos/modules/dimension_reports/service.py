@@ -39,9 +39,11 @@ def decimal_value(value, label, nonnegative=False):
 def measurement_data(data):
     result = {}
     for key, label, limit in MEASUREMENT_FIELDS:
-        value = data.get(key)
-        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
-            raise ValueError(f"{label}: Bitte ausfüllen (höchstens {limit} Zeichen).")
+        value = data.get(key, "")
+        if not isinstance(value, str) or len(value.strip()) > limit:
+            raise ValueError(f"{label}: Bitte höchstens {limit} Zeichen eingeben.")
+        if key != "name" and not value.strip():
+            raise ValueError(f"{label}: Bitte ausfüllen.")
         result[key] = value.strip()
         if key in ("target_value", "tolerance_minus", "tolerance_plus"):
             decimal_value(result[key], label, nonnegative=key != "target_value")

@@ -1,3 +1,4 @@
+{% from 'quality/inspection_plan/components/measurement_fields.html' import measurement_fields %}
 {% import 'quality/inspection_plan/components/fields.html' as fields with context %}
 {% set group='measurement-' ~ (point.id if point else 'new-' ~ report.id) %}
 {% set form_values=submitted if submitted is defined and open_id == (point.id if point else none) else none %}
@@ -7,13 +8,7 @@
     <form method="post" action="{{ url_for('dimension_reports.save_measurement', report_id=report.id, point_id=point.id if point else none) }}">
         {{ fields.security() }}
         <div class="qm-field-grid">
-            {% for key,label,limit in measurement_fields %}
-            <div class="qm-field">
-                <label for="{{ group }}-{{ key }}">{{ label }}</label>
-                <input id="{{ group }}-{{ key }}" name="{{ key }}" maxlength="{{ limit }}"
-                       value="{{ form_values.get(key, '') if form_values else (point|attr(key) if point else '') }}" required>
-            </div>
-            {% endfor %}
+            {{ measurement_fields(group, point, form_values) }}
             <div class="qm-field">
                 <label for="{{ group }}-note">Bemerkung</label>
                 <textarea id="{{ group }}-note" name="note" rows="3" maxlength="500">{{ form_values.get('note', '') if form_values else (point.note if point else '') }}</textarea>

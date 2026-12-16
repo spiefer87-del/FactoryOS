@@ -49,6 +49,12 @@ with app.app_context():
         prefix=f'/quality/inspection-plans/section/{section.id}'
         post(prefix+'/settings',{'title':section.title,'frequency':'Anfahren und alle 2 Stunden','sample_size':'3 Teile pro Nest','responsible':'Einrichter / QS','instructions':'Bei Abweichung sperren und QS informieren.'})
         if section.section_type=='dimension':
+            # Number alone identifies the dimension, including in review and release.
+            custom = dict(target_value='12',tolerance_minus='0,01',tolerance_plus='0',unit='µin')
+            post(prefix+'/characteristic',dict(custom, tolerance_minus=''),expected=422)
+            post(prefix+'/characteristic',custom)
+            point = section.characteristics[0]
+            assert point.name == '' and point.unit == 'µin' and point.tolerance_minus == '0,01' and point.tolerance_plus == '0'
             post(prefix+'/characteristic',{'name':'Breite','target_value':'25,0','tolerance_minus':'0,1','tolerance_plus':'0,1','unit':'mm'})
         elif section.section_type=='gauge':
             post(prefix+'/gauge',{'name':'Passung','method':'Gutseite passt, Ausschussseite passt nicht','gauge_id':gauge.id})
@@ -91,6 +97,7 @@ with app.app_context():
         if fields:
             assert 'Marker &lt;Test&gt;' in editor and 'Marker &lt;Test&gt;' in marker['history']
         else:
+            assert (marker['name'], marker['unit'], marker['tolerance_minus'], marker['tolerance_plus']) == ('','mm','0,2','0,2')
             assert any('Prüfmaß' in message and 'unvollständig' in message for message in marker['readiness'])
         deleted=client.post('/quality/inspection-plans/delete_characteristic_marker',json={'id':marker['id']},
             headers={'X-Access-CSRF':csrf,'X-QM-Revision':token})

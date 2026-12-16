@@ -220,6 +220,7 @@ with app.app_context():
     marker("add_point", {"section_id": report_id, "pos_x": "nan", "pos_y": 100}, expected=400)
     assert stored_revision() == start
     first = marker("add_point", {"section_id": report_id, "pos_x": 80, "pos_y": 100}).get_json()
+    assert (first["name"], first["unit"], first["tolerance_minus"], first["tolerance_plus"]) == ("", "mm", "0,2", "0,2")
     assert first["measurement_editor"].count('name="sample_reading"') == 7
     assert "Istwert Teil 7" in first["measurement_editor"]
     assert "Prüfmaß 1 bearbeiten" in first["measurement_editor"]
@@ -431,6 +432,24 @@ with app.app_context():
     assert "Zeichnung hochladen" in admin.get(url).text
     assert form(drawing_url, dict(drawing=(png(), "restart.png"))).status_code == 303
     assert marker("add_point", dict(section_id=report_id, pos_x=300, pos_y=150)).get_json()["number"] == 1
+
+    # No label required, including after clearing a label on a previously saved dimension.
+    precise = dict(target_value="10", tolerance_minus="0,01", tolerance_plus="0", unit="µin")
+    position = dict(section_id=report_id, pos_x=30, pos_y=50)
+    unnamed = marker("create_characteristic_with_marker", dict(precise, **position)).get_json()
+    assert unnamed["name"] == "" and unnamed["unit"] == "µin"
+    path = url + "/measurement/" + str(unnamed["id"])
+    payload = dict(precise, sample_reading=["9,99"] * 7, note="Passung")
+    assert form(path, dict(payload, name="Tiefe")).status_code == 303
+    assert form(path, dict(payload, name="   ")).status_code == 303
+    assert form(path, dict(payload, tolerance_plus="")).status_code == 400
+    assert form(path, dict(payload, name="x"*201)).status_code == 400
+    db.session.expire_all()
+    point = db.session.get(DimensionResult, unnamed["id"])
+    assert (point.name, point.unit, point.tolerance_minus, point.tolerance_plus) == ("", "µin", "0,01", "0")
+    assert ">i. O.</td>" in admin.get(url).text
+    assert "Prüfmaß 2: Passung" in PdfReader(BytesIO(admin.get(url + "/pdf").data)).pages[0].extract_text()
+    marker("delete_characteristic_marker", dict(id=point.id))
 
     # Browser-compressed files keep their source label. AJAX errors never replace a drawing.
     disposable = create(title="Entfernen")

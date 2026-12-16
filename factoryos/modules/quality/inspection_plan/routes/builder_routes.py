@@ -64,14 +64,14 @@ def quality_save_measurement(section_id):
     char_id=request.form.get('characteristic_id',type=int)
     char=QualityInspectionCharacteristic.query.filter_by(id=char_id,section_id=section.id).first_or_404() if char_id else None
     errors={}
-    values={key:text(request.form,key,label,limit,errors,True) for key,label,limit in (
+    values={key:text(request.form,key,label,limit,errors,key != 'name') for key,label,limit in (
         ('name','Merkmal',200),('target_value','Sollwert',50),('tolerance_minus','Toleranz minus',50),('tolerance_plus','Toleranz plus',50),('unit','Einheit',20))}
     for key in ('tolerance_minus','tolerance_plus'):numeric(values[key],key,key,errors)
     if errors:return render_editor(section.version,errors,dict(request.form),'measurement-'+str(char.id if char else 'new-'+str(section.id)),422)
     if not char:
         char=QualityInspectionCharacteristic(section=section,sort_order=max([c.sort_order or 0 for c in section.characteristics]+[0])+1);db.session.add(char)
     for key,value in values.items():setattr(char,key,value)
-    changed(section.version,'SAVE_MEASUREMENT',f'Prüfmaß {char.name} gespeichert');db.session.commit();return back(section)
+    changed(section.version,'SAVE_MEASUREMENT',f'Prüfmaß {char.display_label} gespeichert');db.session.commit();return back(section)
 
 
 @bp.route('/section/<int:section_id>/gauge',methods=['POST'])

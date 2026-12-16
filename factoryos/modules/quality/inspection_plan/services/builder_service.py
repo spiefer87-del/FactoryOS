@@ -93,7 +93,7 @@ def readiness_errors(version):
         if section.section_type=='dimension':
             if not section.characteristics: errors[f'section-{section.id}']=f'{prefix}: Prüfmaße fehlen.'
             for char in section.characteristics:
-                if not all(str(getattr(char,k) or '').strip() for k in ('name','target_value','tolerance_minus','tolerance_plus','unit')):
+                if not all(str(getattr(char,k) or '').strip() for k in ('target_value','tolerance_minus','tolerance_plus','unit')):
                     errors[f'characteristic-{char.id}']=f'{prefix}: Prüfmaß {char.sort_order} ist unvollständig.'
                 invalid={}
                 for key in ('tolerance_minus','tolerance_plus'):numeric(getattr(char,key) or '',key,key,invalid)

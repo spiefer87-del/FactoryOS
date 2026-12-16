@@ -27,6 +27,10 @@ class QualityInspectionCharacteristic(db.Model):
     # WICHTIG
     sort_order = db.Column(db.Integer, default=0)
 
+    @property
+    def display_label(self):
+        return f"Nr. {self.sort_order}" + (f" · {self.name}" if self.name else "")
+
     section = db.relationship(
         "QualityInspectionSection",
         back_populates="characteristics"

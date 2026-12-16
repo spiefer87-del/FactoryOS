@@ -11,6 +11,7 @@ from reportlab.platypus import Image
 from reportlab.lib.units import mm
 
 from factoryos.extensions import db
+from factoryos.core.measurement_defaults import QUICK_MEASUREMENT
 
 from ..models import (
     QualityInspectionSection,
@@ -52,7 +53,7 @@ def create_marker(section_id, pos_x, pos_y):
 
     characteristic = QualityInspectionCharacteristic(
         section_id=section.id,
-        name="Neues Merkmal",
+        **QUICK_MEASUREMENT,
         pos_x=pos_x,
         pos_y=pos_y,
         sort_order=next_order
@@ -79,7 +80,7 @@ def create_characteristic_with_marker(data):
 
     characteristic = QualityInspectionCharacteristic(
         section_id=section_id,
-        name=data.get("name"),
+        name=(data.get("name") or "").strip(),
         target_value=data.get("target_value"),
         tolerance_minus=data.get("tolerance_minus"),
         tolerance_plus=data.get("tolerance_plus"),
@@ -96,7 +97,7 @@ def create_characteristic_with_marker(data):
     log_change(
         section.version,
         "ADD_MARKER",
-        f"Merkmal '{characteristic.name}' auf Zeichnung gesetzt"
+        f"Prüfmaß {characteristic.display_label} auf Zeichnung gesetzt"
     )
 
     db.session.commit()
@@ -114,7 +115,7 @@ def update_marker_position(char_id, pos_x, pos_y):
     log_change(
         char.section.version,
         "MOVE_MARKER",
-        f"Marker '{char.name}' verschoben"
+        f"Marker für Prüfmaß {char.display_label} verschoben"
     )
 
     db.session.commit()
@@ -130,7 +131,7 @@ def delete_marker(char_id):
     log_change(
         section.version,
         "DELETE_MARKER",
-        f"Marker '{char.name}' gelöscht"
+        f"Marker für Prüfmaß {char.display_label} gelöscht"
     )
 
     db.session.delete(char)
@@ -433,7 +434,7 @@ def update_marker_rotation(char_id, rotation):
     log_change(
         char.section.version,
         "ROTATE_MARKER",
-        f"Marker '{char.name}' gedreht"
+        f"Marker für Prüfmaß {char.display_label} gedreht"
     )
 
     db.session.commit()
