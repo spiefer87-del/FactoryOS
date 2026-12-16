@@ -161,7 +161,7 @@ def present_change_logs(logs):
         if field=='reason_code':
             from factoryos.modules.production.services.idle_context_service import WAIT_REASONS
             return WAIT_REASONS.get(raw,raw)
-        if field in DATE_FIELDS or field in ('date','last_calibration','next_calibration','calibration_date','next_replacement'):
+        if field in DATE_FIELDS or field in ('date','internal_last','external_last','internal_due','external_due','last_calibration','next_calibration','calibration_date','next_replacement'):
             try:return datetime.fromisoformat(raw).strftime('%d.%m.%Y')
             except ValueError:pass
         if field.endswith(('_at','_utc','_local')) or field in ('start','end','start_time','end_time'):

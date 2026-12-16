@@ -5,6 +5,17 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.5",
+        "date": "16.12.2026",
+        "title": "Messmittel intern und extern prüfen",
+        "summary": "Die QS kann pro Messmittel zwei unabhängige Prüftermine führen.",
+        "changes": (
+            ("Prüfmittelgruppen", "Wählt das Messmittel mit Gruppennummer und Ausführung aus. Den Intervallvorschlag könnt ihr für jede Prüfart einzeln übernehmen."),
+            ("Getrennte Termine", "Eine bestandene interne Prüfung lässt den externen Termin unverändert und umgekehrt. Bei Altgeräten ordnet ihr die bisherige Frist unter „Bearbeiten“ zu."),
+            ("Übersicht und Export", "Ihr könnt nach Gruppe, Ausführung und Prüfart filtern. Die CSV enthält beide Prüfintervalle und Termine."),
+        ),
+    },
+    {
         "version": "1.4.1",
         "date": "16.12.2026",
         "title": "Mehr Platz für die Maschinen-Timeline",

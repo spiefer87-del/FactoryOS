@@ -1,6 +1,6 @@
 {% extends "layout/base.html" %}
 {% block styles %}
-<link rel="stylesheet" href="{{ url_for('static',filename='css/gauges.css',v='20261216') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/gauges.css',v='20261216-15') }}">
 {% endblock %}
 {% block content %}
 <div class="mg">
@@ -16,5 +16,5 @@
     {% if error %}<p role="alert" class="mg-alert">{{ error }}</p>{% endif %}
     {% block main %}{% endblock %}
 </div>
-<script defer src="{{ url_for('static',filename='js/gauges.js',v='20261216') }}"></script>
+<script defer src="{{ url_for('static',filename='js/gauges.js',v='20261216-15') }}"></script>
 {% endblock %}

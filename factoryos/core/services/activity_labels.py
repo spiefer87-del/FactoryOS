@@ -231,3 +231,11 @@ FIELD_LABELS = {'action': 'Aktion',
 
 FIELD_LABELS["calibration_id"]="Kalibrierung"
 FIELD_LABELS.update({"measuring_range": "Messbereich", "resolution": "Auflösung", "laboratory": "Prüfstelle"})
+
+FIELD_LABELS.update({
+    "group_code": "Prüfmittelgruppe", "variant": "Ausführung",
+    "inspection_scope": "Prüfart", "interval_months": "Prüfintervall (Monate)",
+    "internal_interval": "Intern · Intervall (Monate)", "external_interval": "Extern · Intervall (Monate)",
+    "internal_last": "Letzte interne Prüfung", "external_last": "Letzte externe Prüfung",
+    "internal_due": "Nächste interne Prüfung", "external_due": "Nächste externe Prüfung",
+})

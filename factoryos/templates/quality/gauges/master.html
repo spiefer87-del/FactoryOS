@@ -1,35 +1,74 @@
 {% extends 'quality/gauges/base.html' %}
-{% from 'quality/gauges/forms.html' import token with context %}
+{% from 'quality/gauges/forms.html' import token, options with context %}
 {% block title %}{{ 'Messmittel bearbeiten' if gauge else 'Messmittel anlegen' }}{% endblock %}
 {% block main %}
-<form class="mg-panel mg-grid" method="post">
+<form method="post" data-master>
     {{ token(gauge) }}
-    {% for key,(title,limit) in fields.items() if key != 'comment' %}
-    <label>{{ title }}{% if key in ['name','gauge_no'] %} *{% endif %}
-        <input name="{{ key }}" maxlength="{{ limit }}" value="{{ values.get(key) or '' }}"
-               {% if key in ['name','gauge_no'] %}required{% endif %}
-               {% if (key=='gauge_no' and gauge and gauge.gauge_no) or (key=='name' and linked) %}readonly{% endif %}
-               {% if key in ['location','gauge_type'] %}list="mg-{{ key }}"{% endif %}
-               {% if key=='measuring_range' %}placeholder="z. B. 0–150 mm"{% elif key=='resolution' %}placeholder="z. B. 0,01 mm"{% endif %}>
-        {% if key=='gauge_no' and not gauge %}<small>Die Nummer bleibt nach der Anlage fest.</small>{% endif %}
-        {% if key=='name' and linked %}<small>In einem Prüfplan verwendet. Die Bezeichnung bleibt erhalten.</small>{% endif %}
-    </label>
-    {% endfor %}
-    <datalist id="mg-gauge_type">{% for choice in gauge_types %}<option value="{{ choice }}">{% endfor %}</datalist>
-    <datalist id="mg-location">{% for site in sites if site %}<option value="{{ site }}">{% endfor %}</datalist>
-    <label>Kalibrierintervall in Monaten *
-        <input type="number" name="calibration_interval" value="{{ values.get('calibration_interval',12) or '' }}" required min="1" max="120" data-interval>
-    </label>
-    {% if not gauge %}
-    <label>Letzte bestandene Kalibrierung
-        <input type="date" name="last_calibration" max="{{ today }}" value="{{ values.get('last_calibration','') }}" data-cal-date>
-    </label>
-    <p class="mg-info mg-wide" data-due>Für neue Geräte ohne Termin bitte nach dem Anlegen die erste Kalibrierung eintragen.</p>
-    {% else %}
-    <p class="mg-info">Ein neues Intervall gilt ab der nächsten Kalibrierung. Der aktuelle Termin bleibt erhalten.</p>
-    {% endif %}
-    <label class="mg-wide">Hinweise<textarea name="comment" rows="3" maxlength="2000">{{ values.get('comment') or '' }}</textarea></label>
-    <div class="mg-actions mg-wide">
+    <section class="mg-panel mg-grid">
+        <h2 class="mg-wide">Messmittel und Prüfmittelgruppe</h2>
+        <label class="mg-wide">Prüfmittelgruppe *
+            <select name="group_code" required>
+                <option value="">Messmittel und Ausführung auswählen</option>
+                {% for code,item in groups.items() %}
+                <option value="{{ code }}" data-kind="{{ item.name }}" data-variant="{{ item.variant }}" data-months="{{ item.months or '' }}" {% if values.get('group_code')==code %}selected{% endif %}>{{ code }} · {{ item.title }}{% if item.months %} · {{ item.months }} Monate{% endif %}</option>
+                {% endfor %}
+                <option value="custom" {% if values.get('group_code')=='custom' %}selected{% endif %}>Individuell · eigene Messmittelart</option>
+            </select>
+        </label>
+        {% for key,(title,limit) in fields.items() if key != 'comment' %}
+        <label>{{ title }}{% if key in ['name','gauge_no'] %} *{% endif %}
+            <input name="{{ key }}" maxlength="{{ limit }}" value="{{ values.get(key) or '' }}"
+                   {% if key in ['name','gauge_no'] %}required{% endif %}
+                   {% if (key=='gauge_no' and gauge and gauge.gauge_no) or (key=='name' and linked) %}readonly{% endif %}
+                   {% if key in ['location','gauge_type'] %}list="mg-{{ key }}"{% endif %}
+                   {% if key=='measuring_range' %}placeholder="z. B. 0–150 mm"{% elif key=='resolution' %}placeholder="z. B. 0,01 mm"{% endif %}>
+            {% if key=='gauge_no' and not gauge %}<small>Die Nummer bleibt nach der Anlage fest.</small>{% endif %}
+            {% if key=='name' and linked %}<small>In einem Prüfplan verwendet. Die Bezeichnung bleibt erhalten.</small>{% endif %}
+        </label>
+        {% if key=='gauge_type' %}
+        <label>Ausführung
+            <select name="variant"><option value="">Ohne Zuordnung</option>{{ options([('analog','Analog'),('digital','Digital')],values.get('variant')) }}</select>
+        </label>
+        {% endif %}
+        {% endfor %}
+        <datalist id="mg-gauge_type">{% for choice in gauge_types %}<option value="{{ choice }}">{% endfor %}</datalist>
+        <datalist id="mg-location">{% for site in sites if site %}<option value="{{ site }}">{% endfor %}</datalist>
+        <label class="mg-wide">Hinweise<textarea name="comment" rows="2" maxlength="2000">{{ values.get('comment') or '' }}</textarea></label>
+    </section>
+    <section class="mg-panel">
+        <h2>Prüfintervalle</h2>
+        <p>Mindestens ein Intervall eintragen. Nicht benötigte Prüfart leer lassen.</p>
+        {% if gauge %}<p class="mg-muted">Geänderte Intervalle gelten ab der nächsten Prüfung. Bereits gebuchte Termine bleiben erhalten.</p>{% endif %}
+        {% if gauge and not schedule(gauge) and (gauge.last_calibration or gauge.next_calibration or gauge.calibration_interval) %}
+        <label class="mg-info">Bisherige Frist zuordnen * · {{ gauge.calibration_interval or '–' }} Monate · Termin {{ display_date(gauge.next_calibration) }}
+            <select name="assign_previous" required data-previous="{{ gauge.calibration_interval or '' }}">
+                <option value="">Prüfart wählen</option>{{ options(scopes.items(),values.get('assign_previous')) }}
+            </select>
+            <small>Der bisherige Termin gilt nur für die gewählte Prüfart. Die alten Einträge bleiben unverändert.</small>
+        </label>
+        {% endif %}
+        <div class="mg-grid">
+            {% for key,title in scopes.items() %}
+            <div class="mg-schedule" data-schedule>
+                <label>{{ title }} · Intervall in Monaten
+                    <input type="number" name="{{ key }}_interval" value="{{ values.get(key ~ '_interval') or '' }}" min="1" max="120" placeholder="Nicht geplant" data-interval>
+                </label>
+                <button class="btn-secondary" type="button" data-suggest hidden></button>
+                {% if not gauge %}
+                <label>Letzte bestandene Prüfung · {{ title|lower }}
+                    <input type="date" name="{{ key }}_last" max="{{ today }}" value="{{ values.get(key ~ '_last','') }}" data-cal-date>
+                </label>
+                <p class="mg-muted" role="status" data-due></p>
+                {% elif gauge|attr(key ~ '_interval') %}
+                    <p class="mg-muted">Fällig · {{ display_date(gauge|attr(key ~ '_due')) }}</p>
+                    <label class="mg-remove"><input type="checkbox" name="remove_{{ key }}" value="yes" {% if values.get('remove_' ~ key)=='yes' %}checked{% endif %}> Bei leerem Intervall diese Prüfart beenden</label>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <small>Nur nachgewiesene Prüfungen eintragen. Für den Einsatz müssen alle geplanten Prüfungen gültig sein.</small>
+    </section>
+    <div class="mg-actions">
         <button class="btn-primary">Speichern</button>
         <a class="btn-secondary" href="{{ url_for('.gauge_detail',gauge_id=gauge.id) if gauge else url_for('.gauge_home') }}">Abbrechen</a>
     </div>

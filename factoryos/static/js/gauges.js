@@ -1,12 +1,73 @@
 "use strict";
 
-const calibrationDate = document.querySelector(".mg [data-cal-date]");
-if (calibrationDate) {
+const master = document.querySelector(".mg [data-master]");
+if (master) {
+    const fields = master.elements;
+    const group = fields.group_code;
+    const selected = () => group.selectedOptions[0].dataset;
+    const name = fields.namedItem("name");
+    let lastSuggestion = "";
+    function updateGroup(changed) {
+        const {kind, variant, months} = selected();
+        fields.gauge_type.readOnly = Boolean(kind);
+        fields.gauge_type.required = group.value === "custom";
+        fields.variant.disabled = Boolean(kind);
+        if (kind) {
+            fields.gauge_type.value = kind;
+            fields.variant.value = variant;
+            if (changed && !name.readOnly && (!name.value || name.value === lastSuggestion)) {
+                name.value = kind;
+                lastSuggestion = kind;
+            }
+        }
+        master.querySelectorAll("[data-suggest]").forEach(button => {
+            button.hidden = !months;
+            button.textContent = months ? "Vorschlag übernehmen · " + months + " Monate" : "";
+        });
+    }
+    group.addEventListener("change", () => updateGroup(true));
+    updateGroup(!name.value);
+    const previous = fields.assign_previous;
+    let filled = null;
+    previous?.addEventListener("change", () => {
+        if (filled && filled.value === previous.dataset.previous) filled.value = "";
+        filled = null;
+        if (previous.value) {
+            const target = fields[previous.value + "_interval"];
+            if (!target.value) {
+                target.value = previous.dataset.previous;
+                filled = target;
+            }
+        }
+    });
+    master.querySelectorAll("[data-schedule]").forEach(box => {
+        const input = box.querySelector("[data-interval]");
+        const remove = box.querySelector(".mg-remove");
+        const refresh = () => {
+            if (filled === input) filled = null;
+            if (remove) {
+                remove.hidden = Boolean(input.value);
+                if (remove.hidden) remove.querySelector("input").checked = false;
+            }
+        };
+        input.addEventListener("input", refresh);
+        refresh();
+        box.querySelector("[data-suggest]").addEventListener("click", () => {
+            input.value = selected().months;
+            input.dispatchEvent(new Event("input", {bubbles:true}));
+        });
+    });
+}
+
+document.querySelectorAll(".mg [data-cal-date]").forEach(calibrationDate => {
     const form = calibrationDate.form;
-    const hint = form.querySelector("[data-due]");
+    const box = calibrationDate.closest("[data-schedule]") || form;
+    const hint = box.querySelector("[data-due]");
     const initial = hint.textContent;
     function previewDueDate() {
-        const months = Number(form.querySelector("[data-interval]").value);
+        const check = form.querySelector("[data-check]")?.selectedOptions[0];
+        if (check) calibrationDate.min = check.dataset.last || "";
+        const months = Number(check ? check.dataset.months : box.querySelector("[data-interval]").value);
         const result = form.elements.result?.value;
         const date = calibrationDate.valueAsDate;
         hint.classList.toggle("mg-alert", result === "failed");
@@ -16,16 +77,16 @@ if (calibrationDate) {
             const day = date.getUTCDate();
             date.setUTCMonth(date.getUTCMonth() + months + 1, 0);
             date.setUTCDate(Math.min(day, date.getUTCDate()));
-            hint.textContent = (result === "" ? "Bei bestandener Kalibrierung · " : "") +
-                "Nächster Termin am " + date.toLocaleDateString("de-DE", {dateStyle:"medium", timeZone:"UTC"}) +
-                " · Intervall " + months + (months === 1 ? " Monat" : " Monate");
+            hint.textContent = (result === "" ? "Bei bestandener Prüfung · " : "") +
+                "Nächster Termin am " + date.toLocaleDateString("de-DE", {dateStyle:"medium", timeZone:"UTC"});
         } else {
             hint.textContent = initial;
         }
     }
     form.addEventListener("input", previewDueDate);
+    form.addEventListener("change", previewDueDate);
     previewDueDate();
-}
+});
 
 document.querySelectorAll(".mg [data-certificate]").forEach(form => {
     form.addEventListener("submit", async event => {

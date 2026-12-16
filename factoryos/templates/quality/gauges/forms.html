@@ -7,7 +7,8 @@
 {% endmacro %}
 {% macro badge(g, due) %}
 {% if g.status == 'active' %}
-    {% set days = (g.next_calibration - today).days if g.next_calibration else none %}
+    {% set target = priority_due(g,today) %}
+    {% set days = (target - today).days if target else none %}
     <span class="mg-badge mg-{{ due }}">
     {% if due == 'warning' %}{{ 'Heute fällig' if days==0 else 'Morgen fällig' if days==1 else 'In ' ~ days ~ ' Tagen fällig' }}
     {% elif due == 'overdue' %}{{ -days }} {{ 'Tag' if days==-1 else 'Tage' }} überfällig

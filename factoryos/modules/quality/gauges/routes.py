@@ -11,6 +11,7 @@ from factoryos.core.access_control import allowed, valid_csrf
 from factoryos.core.services.change_log_service import log_change
 from factoryos.extensions import db
 from .models import Gauge, GaugeCalibration
+from .groups import GROUPS, SCOPES
 from . import calibration_service as service
 
 bp = Blueprint("quality_gauges", __name__, url_prefix="/quality/gauges")
@@ -29,7 +30,9 @@ def protect():
 def common():
     return dict(states=service.STATES, due_labels=service.DUE, results=service.RESULTS,
                 today=service.today(), usable=service.usable, gauge_types=service.TYPES,
-                can_edit=allowed("quality.inspect"), display_date=display_date)
+                can_edit=allowed("quality.inspect"), display_date=display_date,
+                groups=GROUPS, scopes=SCOPES, schedule=service.schedule, date_status=service.date_status,
+                priority_due=service.priority_due)
 
 
 def display_date(value):
@@ -61,14 +64,24 @@ def register():
     counts = Counter(due[g.id] for g in gauges if g.status == "active")
     counts["all"] = len(gauges)
     counts["blocked"] = sum(g.status == "blocked" for g in gauges)
-    filters = {k: request.args.get(k, "").strip() for k in ("q", "state", "due", "kind", "site")}
+    filters = {k: request.args.get(k, "").strip() for k in ("q", "state", "due", "kind", "site", "scope", "group", "variant")}
     terms = filters["q"].casefold().split()
 
     def matches(g):
+        scope = filters["scope"]
+        status = due[g.id]
+        if scope in SCOPES:
+            if scope not in service.scopes(g):
+                return False
+            status = service.date_status(getattr(g, scope + "_due"), day)
+        elif scope == "legacy" and service.scopes(g):
+            return False
         if any(filters[k] and filters[k] != value for k, value in
-               (("kind", g.gauge_type), ("site", g.location), ("state", g.status), ("due", due[g.id]))):
+               (("kind", g.gauge_type), ("site", g.location), ("state", g.status), ("due", status),
+                ("group", g.group_code), ("variant", g.variant))):
             return False
         text = " ".join(getattr(g, k) or "" for k in service.FIELDS).casefold()
+        text += " " + (g.group_code or "") + " " + (g.variant or "")
         return all(term in text for term in terms)
 
     return dict(gauges=[g for g in gauges if matches(g)], due=due, filters=filters, counts=counts,
@@ -89,18 +102,29 @@ def gauge_export():
     file = StringIO()
     writer = csv.writer(file, delimiter=";")
     writer.writerow(["Messmittelnummer", "Bezeichnung", "Art", "Standort", "Hersteller", "Seriennummer",
-                     "Messbereich", "Auflösung", "Status", "Intervall (Monate)", "Letzte Kalibrierung",
-                     "Nächste Kalibrierung", "Terminstatus"])
+                     "Messbereich", "Auflösung", "Status", "Altintervall (Monate)", "Letzte Kalibrierung",
+                     "Nächste Kalibrierung", "Terminstatus", "Prüfmittelgruppe", "Ausführung",
+                     "Intern (Monate)", "Intern zuletzt", "Intern fällig", "Intern Status",
+                     "Extern (Monate)", "Extern zuletzt", "Extern fällig", "Extern Status"])
 
     def cell(value):
         text = str(value or "")
         return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\r", "\t", "\n")) else text
 
+    def check_cells(g, key):
+        months = getattr(g, key + "_interval")
+        if not months:
+            return ("",) * 4
+        due = getattr(g, key + "_due")
+        status = "Nicht bestanden" if getattr(g, key + "_failed") else service.DUE[service.date_status(due)]
+        return months, display_date(getattr(g, key + "_last")), display_date(due), status
+
     for g in data["gauges"]:
         writer.writerow([cell(v) for v in (g.gauge_no, g.name, g.gauge_type, g.location, g.manufacturer,
             g.serial_no, g.measuring_range, g.resolution, service.STATES.get(g.status, g.status),
             g.calibration_interval, display_date(g.last_calibration), display_date(g.next_calibration),
-            service.DUE[data["due"][g.id]])])
+            service.DUE[data["due"][g.id]], "Individuell" if g.group_code=="custom" else g.group_code,
+            g.variant, *check_cells(g, "internal"), *check_cells(g, "external"))])
     return send_file(BytesIO(file.getvalue().encode("utf-8-sig")), mimetype="text/csv", as_attachment=True,
                      download_name=f"Messmittel-{service.today()}.csv")
 
@@ -121,6 +145,8 @@ def master_form(gauge):
     error = None
     if request.method == "POST":
         try:
+            if not request.form.get("group_code"):
+                raise ValueError("Bitte die Prüfmittelgruppe auswählen. Bei einem alten Formular die Seite neu laden.")
             if gauge:
                 gauge = service.claim(gauge.id, revision())
                 changed = service.edit_gauge(gauge, request.form)
@@ -156,6 +182,9 @@ def gauge_detail(gauge_id):
 @login_required
 def gauge_calibration_new(gauge_id):
     gauge = Gauge.query.get_or_404(gauge_id)
+    if not service.scopes(gauge):
+        flash("Bitte zuerst die Prüfart und das Intervall im Messmittel festlegen.", "warning")
+        return redirect(url_for(".gauge_edit", gauge_id=gauge.id), code=303)
     error = None
     if request.method == "POST":
         try:
@@ -163,7 +192,7 @@ def gauge_calibration_new(gauge_id):
             if entry.result == "failed":
                 flash("Kalibrierung erfasst. Messmittel gesperrt. Bitte betroffene Prüfpläne prüfen.", "danger")
             else:
-                flash("Kalibrierung erfasst. Nächster Termin am " + display_date(entry.next_calibration) + ".", "success")
+                flash(f"{SCOPES[entry.inspection_scope]} bestanden. Nächster Termin am {display_date(entry.next_calibration)}.", "success")
             return detail(gauge_id)
         except ValueError as exc:
             db.session.rollback()

@@ -5,9 +5,17 @@
 {% block main %}
 <form class="mg-panel mg-grid" method="post">
     {{ token(gauge) }}
-    <input type="hidden" value="{{ gauge.calibration_interval or '' }}" data-interval>
+    {% set checks = schedule(gauge) %}
+    <label class="mg-wide">Prüfart *
+        <select name="inspection_scope" required data-check>
+            {% if checks|length > 1 %}<option value="">Intern oder extern wählen</option>{% endif %}
+            {% for item in checks %}
+            <option value="{{ item.key }}" data-months="{{ item.months }}" data-last="{{ item.last or '' }}" {% if values.get('inspection_scope')==item.key %}selected{% endif %}>{{ item.label }} · {{ item.months }} {{ 'Monat' if item.months==1 else 'Monate' }} · {{ 'fällig am ' ~ display_date(item.due) if item.due else 'offen' }}</option>
+            {% endfor %}
+        </select>
+    </label>
     <label>Kalibriert am *
-        <input type="date" name="calibration_date" required min="{{ gauge.last_calibration or '' }}" max="{{ today }}" value="{{ values.get('calibration_date',today) }}" data-cal-date>
+        <input type="date" name="calibration_date" required max="{{ today }}" value="{{ values.get('calibration_date',today) }}" data-cal-date>
     </label>
     <label>Ergebnis *
         <select name="result" required><option value="">Bitte auswählen</option>{{ options(results.items(),values.get('result')) }}</select>

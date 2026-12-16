@@ -80,3 +80,29 @@
   .mg #gauge-list td.mg-site {grid-column:1;color:#52637b}
   .mg #gauge-list td.mg-due::before {content:"Termin ";color:#52637b}
 }
+
+.mg [hidden] {display:none!important}
+.mg .mg-schedule {min-width:0;background:#f7f9fc;border:1px solid #dfe6f0;border-radius:12px;padding:14px;margin:10px 0}
+.mg .mg-schedule>*+* {margin-top:12px}
+.mg .mg-schedule [data-suggest] {color:#245696;font-size:.88rem;max-width:100%}
+.mg .mg-schedule input[type=checkbox] {display:inline;width:auto;margin:0 6px 0 0}
+.mg .mg-schedule .mg-remove {color:#922336}
+.mg .mg-schedule p:empty {display:none}
+.mg .mg-due div {color:var(--ink,#35465d);line-height:1.55}
+.mg select:disabled {background:#f1f5f9;opacity:1}
+.mg .mg-filter {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){
+  .mg .mg-filter {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mg .mg-filter>label:first-child {grid-column:1}
+}
+@media(max-width:760px){
+  .mg .mg-filter>label:first-child,.mg .mg-group-filter,.mg .mg-kind-filter {grid-column:1/-1}
+  .mg #gauge-list td.mg-due::before {content:none}
+  .mg #gauge-list td.mg-code::before {content:"Gruppe ";color:#52637b}
+  .mg #gauge-list td.mg-due {grid-column:1/-1}
+  .mg #gauge-list td.mg-cal {grid-area:5/2}
+  .mg #gauge-list td.mg-variant {grid-area:4/2}
+  .mg #gauge-list td.mg-code {grid-area:4/1}
+  .mg #gauge-list td.mg-site {grid-area:5/1}
+  .mg .mg-badge {white-space:normal}
+}

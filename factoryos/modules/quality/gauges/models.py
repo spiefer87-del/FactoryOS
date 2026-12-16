@@ -32,6 +32,18 @@ class Gauge(db.Model):
         index=True
     )
 
+    group_code = db.Column(db.String(3))
+    variant = db.Column(db.String(10))
+    internal_interval = db.Column(db.Integer)
+    internal_last = db.Column(db.Date)
+    internal_due = db.Column(db.Date)
+    internal_failed = db.Column(db.Boolean)
+    external_interval = db.Column(db.Integer)
+    external_last = db.Column(db.Date)
+    external_due = db.Column(db.Date)
+    external_failed = db.Column(db.Boolean)
+
+    # Legacy interval until explicit assignment. Overall dates remain available to inspection plans.
     calibration_interval = db.Column(db.Integer)
 
     last_calibration = db.Column(db.Date)
@@ -62,6 +74,8 @@ class GaugeCalibration(db.Model):
         index=True
     )
 
+    inspection_scope = db.Column(db.String(10))
+    interval_months = db.Column(db.Integer)
     calibration_date = db.Column(db.Date)
 
     next_calibration = db.Column(db.Date)

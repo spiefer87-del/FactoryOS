@@ -5,23 +5,41 @@
 {% block actions %}
 {% if can_access('quality_gauges.gauge_label') %}<a class="btn-secondary" href="{{ url_for('.gauge_label',gauge_id=gauge.id) }}">QR-Etikett · PDF</a>{% endif %}
 {% if can_edit %}
-<a class="btn-primary" href="{{ url_for('.gauge_calibration_new',gauge_id=gauge.id) }}">Kalibrierung erfassen</a>
+<a class="btn-primary" href="{{ url_for('.gauge_calibration_new',gauge_id=gauge.id) }}">{{ 'Kalibrierung erfassen' if schedule(gauge) else 'Prüfart zuordnen' }}</a>
 <a class="btn-secondary" href="{{ url_for('.gauge_edit',gauge_id=gauge.id) }}">Bearbeiten</a>
 {% endif %}
 {% endblock %}
 {% block main %}
 {% if not usable(gauge) %}
 <div class="mg-alert">Aktuell nicht für neue Prüfpläne einsetzbar.
-{% if gauge.status=='blocked' %} Vor dem Einsatz erneut erfolgreich kalibrieren. Bitte die unten aufgeführten Prüfpläne prüfen.
+{% if gauge.status=='blocked' %} Vor dem Einsatz die betroffene Prüfart erfolgreich wiederholen. Bitte die unten aufgeführten Prüfpläne prüfen.
 {% elif gauge.status!='active' %} Status prüfen.
-{% elif due=='overdue' %} Kalibrierung seit {{ display_date(gauge.next_calibration) }} fällig.
+{% elif due=='overdue' %} Prüfung seit {{ display_date(priority_due(gauge,today)) }} fällig.
 {% else %} Ein gültiger Kalibriertermin fehlt.{% endif %}</div>
 {% endif %}
 <section class="mg-panel">
+    <h2>Prüftermine</h2>
+    <div class="mg-grid">
+        {% for item in schedule(gauge) %}
+        <div class="mg-schedule">
+            <strong>{{ item.label }} · {{ item.months }} {{ 'Monat' if item.months==1 else 'Monate' }}</strong>
+            <p>Letzte Prüfung · {{ display_date(item.last) }}</p>
+            <span class="mg-badge mg-{{ 'blocked' if item.failed else date_status(item.due) }}">
+                {% if item.failed %}Nicht bestanden{% elif item.due %}{{ due_labels[date_status(item.due)] }} · {{ display_date(item.due) }}{% else %}Erfolgreiche Prüfung offen{% endif %}
+            </span>
+        </div>
+        {% else %}
+        <div class="mg-wide">Prüfart noch nicht zugeordnet · {{ gauge.calibration_interval or '–' }} Monate
+            <p>Zuletzt {{ display_date(gauge.last_calibration) }} · Fällig {{ display_date(gauge.next_calibration) }}</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+<section class="mg-panel">
     <h2>Stammdaten</h2>
     <dl class="mg-spec">
-        {% for label,value in [('Nächste Kalibrierung', display_date(gauge.next_calibration)),('Zuletzt kalibriert',display_date(gauge.last_calibration)),
-             ('Intervall', (gauge.calibration_interval|string ~ ' Monate') if gauge.calibration_interval else '–'),
+        {% for label,value in [('Prüfmittelgruppe', 'Individuell' if gauge.group_code=='custom' else gauge.group_code),
+             ('Ausführung',gauge.variant),
              ('Standort',gauge.location),('Art',gauge.gauge_type),('Hersteller',gauge.manufacturer),
              ('Seriennummer',gauge.serial_no),('Messbereich',gauge.measuring_range),('Auflösung',gauge.resolution)] %}
         <div><dt>{{ label }}</dt><dd>{{ value or '–' }}</dd></div>
@@ -40,7 +58,7 @@
                 {% endfor %}
             </select></label>
             <label>Begründung *<input name="reason" required maxlength="500"></label>
-            <small class="mg-wide">Bei einer Sperre entfällt der nächste Termin. Zur erneuten Freigabe ist eine bestandene Kalibrierung nötig.</small>
+            <small class="mg-wide">Eine manuelle Sperre hebt alle Folgetermine auf. Danach sind alle geplanten Prüfungen erneut erforderlich.</small>
             <div class="mg-actions"><button class="btn-secondary">Status speichern</button></div>
         </form>
     </details>
@@ -51,7 +69,8 @@
     {% for entry in entries %}
     <article class="mg-entry">
         <div class="mg-actions">
-            <strong>{{ display_date(entry.calibration_date) }}</strong>
+            <strong>{{ display_date(entry.calibration_date) }} · {{ scopes.get(entry.inspection_scope, 'Altbestand · Prüfart unbekannt') }}</strong>
+            {% if entry.interval_months %}<span>{{ entry.interval_months }} {{ 'Monat' if entry.interval_months==1 else 'Monate' }}</span>{% endif %}
             <span class="mg-badge {{ 'mg-ok' if entry.result=='ok' else 'mg-blocked' if entry.result=='failed' else '' }}">{{ results.get(entry.result,entry.result or 'Ohne Ergebnis') }}</span>
             {% if entry.next_calibration %}<span>Folgetermin {{ display_date(entry.next_calibration) }}</span>{% endif %}
         </div>

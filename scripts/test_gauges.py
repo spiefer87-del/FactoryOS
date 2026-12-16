@@ -64,10 +64,10 @@ with app.app_context():
     assert admin.get(BASE+"new").status_code == 200
     assert admin.post(BASE+"new").status_code == 400
     values = dict(access_csrf=CSRF, gauge_no="qs-01", name="Messschieber", gauge_type="Länge",
-                  measuring_range="0 bis 150 mm", resolution="0,01 mm", location="Labor", calibration_interval="12")
-    for bad in [dict(calibration_interval="0"),dict(name=" "),dict(last_calibration=day+timedelta(days=1))]:
+                  measuring_range="0 bis 150 mm", resolution="0,01 mm", location="Labor", group_code="custom", internal_interval="12")
+    for bad in [dict(internal_interval="0"),dict(name=" "),dict(internal_last=day+timedelta(days=1))]:
         assert admin.post(BASE+"new",data=values | bad).status_code == 422
-    initial = values | {"gauge_no":"QS-Start","last_calibration":day.isoformat()}
+    initial = values | {"gauge_no":"QS-Start","internal_last":day.isoformat()}
     assert admin.post(BASE+"new", data=initial).status_code == 303
     existing = Gauge.query.filter_by(gauge_no="QS-START").one()
     assert existing.calibrations[0].result == "ok" and svc.usable(existing)
@@ -101,9 +101,9 @@ with app.app_context():
     assert g.status == "active"
     cal = "/calibration/new"
     assert admin.get(link+cal).status_code == 200
-    save(cal,422,calibration_date=day,result="maybe")
-    save(cal,422,calibration_date=day+timedelta(days=1),result="ok")
-    save(cal,calibration_date=day,result="ok",laboratory="QS",certificate_no="CERT01")
+    save(cal,422,inspection_scope="internal",calibration_date=day,result="maybe")
+    save(cal,422,inspection_scope="internal",calibration_date=day+timedelta(days=1),result="ok")
+    save(cal,inspection_scope="internal",calibration_date=day,result="ok",laboratory="QS",certificate_no="CERT01")
     assert svc.usable(g)
     due = g.next_calibration
     entry = g.calibrations[0]
@@ -126,7 +126,7 @@ with app.app_context():
     assert not svc.usable(g)
     save("/status",status="active",reason="Rückgabe")
     assert svc.usable(g)
-    save("/edit",**(values | {"calibration_interval":"6"}))
+    save("/edit",**(values | {"internal_interval":"6"}))
     assert g.next_calibration == due
     plan = QualityInspectionPlan(article=db.session.merge(fixture["article"]),tool=db.session.merge(fixture["tool"]))
     v = QualityInspectionPlanVersion(plan=plan, revision="1.0",status="draft")
@@ -142,16 +142,88 @@ with app.app_context():
         return response.status_code
     assert assign()==303 and not readiness_errors(v)
     assert "Prüfplan " in admin.get(link).text
-    save(cal,calibration_date=day,result="failed")
+    save(cal,inspection_scope="internal",calibration_date=day,result="failed")
     assert g.status=="blocked" and g.next_calibration is None and readiness_errors(v)
     assert assign()==422 and assign("add_gauge_check")==422
     save("/status",status="active",reason="Test")
     assert g.status=="blocked"
-    save(cal,422,calibration_date=day-timedelta(days=1),result="ok")
-    save(cal,calibration_date=day,result="ok")
+    save(cal,422,inspection_scope="internal",calibration_date=day-timedelta(days=1),result="ok")
+    save(cal,inspection_scope="internal",calibration_date=day,result="ok")
     assert svc.usable(g) and not readiness_errors(v)
     assert len(g.calibrations)==3
     assert ChangeLog.query.filter_by(entity_type="gauge",entity_id=g.id,action="calibration").count()==3
     assert "CERT01" in admin.get("/activity/?type=gauge&q=CERT01").text
     assert "Nicht bestanden" in admin.get("/activity/?type=gauge").text
-print("PASS: Messmittel, Migration, Fristen, Status, Rechte, Kalibrierungen, Zertifikate, Aktivitäten, Prüfpläne")
+
+    # Each type keeps independent dates, even when entries are added out of order.
+    dual = values | dict(gauge_no="MM-120", group_code="120", variant="analog", internal_interval="6",
+                         external_interval="24", internal_last=day.isoformat())
+    for bad in (dict(group_code="999"), dict(external_interval="121"), dict(internal_interval=""),
+                dict(external_last=day+timedelta(days=1)), dict(internal_interval="1.5")):
+        assert admin.post(BASE+"new", data=dual | bad).status_code == 422
+    response = admin.post(BASE+"new", data=dual)
+    assert response.status_code == 303
+    link = response.location
+    g = Gauge.query.filter_by(gauge_no="MM-120").one()
+    assert g.variant == "digital" and g.gauge_type == "Messschieber" and not svc.usable(g)
+    assert g.internal_due == svc.calculate_next_calibration(day,6) and g.next_calibration is None
+    assert "MM-120" in admin.get(BASE+"?group=120&variant=digital&scope=external&due=unknown").text
+    assert "MM-120" not in admin.get(BASE+"?scope=internal&due=unknown").text
+    assert "MM-120" not in admin.get(BASE+"?variant=analog").text
+    save(cal,422,calibration_date=day,result="ok")
+    save(cal,422,inspection_scope="other",calibration_date=day,result="ok")
+    previous = day - timedelta(days=40)
+    save(cal,inspection_scope="external",calibration_date=previous,result="ok")
+    assert svc.usable(g) and g.next_calibration == g.internal_due and g.last_calibration == day
+    external = g.external_due
+    assert external == svc.calculate_next_calibration(previous,24)
+    save(cal,inspection_scope="internal",calibration_date=day,result="ok")
+    assert g.external_due == external and g.external_last == previous
+    save(cal,422,inspection_scope="external",calibration_date=previous-timedelta(days=1),result="ok")
+    assert "Extern" in admin.get("/activity/?type=gauge&q=MM-120").text
+    csv = admin.get(BASE+"export.csv?group=120&scope=external").data.decode("utf-8-sig")
+    assert "MM-120" in csv and "QS-01" not in csv and "120;digital;6;" in csv and ";24;" in csv
+    dual.pop("internal_last")
+    save("/edit", **(dual | dict(external_interval="36")))
+    assert g.external_due == external
+    save(cal,inspection_scope="external",calibration_date=day,result="failed")
+    save(cal,inspection_scope="internal",calibration_date=day,result="ok")
+    assert g.status=="blocked" and g.external_failed and not svc.usable(g)
+    save("/edit",422, **(dual | dict(external_interval="",remove_external="yes")))
+    save(cal,inspection_scope="external",calibration_date=day,result="ok")
+    assert g.external_due==svc.calculate_next_calibration(day,36) and svc.usable(g)
+    save("/edit",422, **(dual | dict(external_interval="")))
+    save("/edit", **(dual | dict(external_interval="",remove_external="yes")))
+    assert g.external_due is None and g.next_calibration == g.internal_due and svc.usable(g)
+    assert any(e.inspection_scope=="external" and e.interval_months==36 for e in g.calibrations)
+    save(cal,422,inspection_scope="external",calibration_date=day,result="ok")
+    save("/status",status="blocked",reason="Sperre")
+    assert not g.internal_due and not g.next_calibration
+    assert admin.get(link).status_code==200
+    # Editing a legacy record must not invent a check, deadline or historical type.
+    g = Gauge.query.filter_by(gauge_no="ALT-1").one()
+    link = BASE+str(g.id)
+    assert g.next_calibration==day-timedelta(days=1) and not svc.scopes(g)
+    assert admin.get(link+cal).status_code==303
+    assign_old = dict(gauge_no="ALT-1",name="Lehre",group_code="400",external_interval="60")
+    save("/edit",422,**assign_old)
+    save("/edit",**assign_old, assign_previous="external")
+    assert g.external_due==g.next_calibration==day-timedelta(days=1) and not svc.usable(g)
+    assert not g.variant and len(g.calibrations)==1 and g.calibrations[0].inspection_scope is None
+    save("/edit", **assign_old, internal_interval="6")
+    assert not g.next_calibration and svc.calibration_status(g)=="overdue"
+    assert "ALT-1" in admin.get(BASE+"?due=overdue").text
+    assert "ALT-1" in admin.get(BASE+"?scope=internal&due=unknown").text
+    assert admin.get(link+"/edit").status_code==200
+    assert "Altbestand" in admin.get(link).text
+    run_upgrade()
+    db.session.expire_all()
+    assert g.external_due==day-timedelta(days=1) and g.group_code=="400"
+    assert entry.certificate_pdf==blob
+    for code, variant, months in [("100","analog",24), ("120","digital",24), ("200","analog",24),
+            ("220","digital",24), ("300","analog",24), ("320","digital",24), ("370","digital",24),
+            ("400","",60), ("450","",60), ("500","",24), ("600","digital",60), ("700","analog",24), ("800","",None)]:
+        group = svc.GROUPS[code]
+        assert group.variant==variant and group.months==months
+    assert admin.post(BASE+"new",data=values | dict(gauge_no="MM-NEW",internal_interval="")).status_code==422
+print("PASS: Messmittel, Gruppen, interne und externe Fristen, Migration, Status, Rechte, Zertifikate, Aktivitäten, Prüfpläne")

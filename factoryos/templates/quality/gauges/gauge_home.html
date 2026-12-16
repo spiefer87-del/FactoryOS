@@ -21,10 +21,16 @@
         <label>Suche<input type="search" name="q" value="{{ filters.q }}" placeholder="Nummer, Name, Seriennummer …"></label>
         <button type="button" class="btn-secondary mg-toggle" hidden aria-expanded="true" aria-controls="mg-filters">Weitere Filter</button>
         <div id="mg-filters">
-        <label>Art<select name="kind"><option value="">Alle Arten</option>{% for kind in kinds %}<option {% if filters.kind==kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+        <label class="mg-kind-filter">Art<select name="kind"><option value="">Alle Arten</option>{% for kind in kinds %}<option {% if filters.kind==kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
         <label>Standort<select name="site"><option value="">Alle Standorte</option>{% for site in sites %}<option {% if filters.site==site %}selected{% endif %}>{{ site }}</option>{% endfor %}</select></label>
         <label>Status<select name="state"><option value="">Alle Status</option>{{ options(states.items(),filters.state) }}</select></label>
-        <label>Kalibrierung<select name="due"><option value="">Alle Termine</option>{{ options(due_labels.items(),filters.due) }}</select></label>
+        <label class="mg-group-filter">Prüfmittelgruppe<select name="group"><option value="">Alle Gruppen</option>
+            {% for code,item in groups.items() %}<option value="{{ code }}" {% if filters.group==code %}selected{% endif %}>{{ code }} · {{ item.title }}</option>{% endfor %}
+            <option value="custom" {% if filters.group=='custom' %}selected{% endif %}>Individuell</option>
+        </select></label>
+        <label>Ausführung<select name="variant"><option value="">Alle Ausführungen</option>{{ options([('analog','Analog'),('digital','Digital')],filters.variant) }}</select></label>
+        <label>Prüfart<select name="scope"><option value="">Alle Prüfarten</option>{{ options(scopes.items(),filters.scope) }}<option value="legacy" {% if filters.scope=='legacy' %}selected{% endif %}>Noch nicht zugeordnet</option></select></label>
+        <label>Fälligkeit<select name="due"><option value="">Alle Termine</option>{{ options(due_labels.items(),filters.due) }}</select></label>
         </div>
         <div class="mg-actions mg-wide">
             <button class="btn-primary">Filtern</button>
@@ -37,16 +43,22 @@
     <div class="fos-table-wrapper">
         <div class="fos-table-container">
             <table class="fos-table" id="gauge-list">
-                <thead><tr><th>Messmittel-Nr.</th><th>Bezeichnung</th><th>Nächster Termin</th><th>Status</th>
+                <thead><tr><th>Messmittel-Nr.</th><th>Bezeichnung</th><th>Prüftermine</th><th>Gesamtstatus</th><th>Gruppe</th><th>Ausführung</th>
                     {% if can_edit %}<th>Aktion</th>{% endif %}<th>Standort</th><th>Art</th><th>Seriennummer</th><th>Hersteller</th></tr></thead>
                 <tbody>
                 {% for g in gauges %}
                     <tr>
                         <td><a class="table-main-link" href="{{ url_for('.gauge_detail',gauge_id=g.id) }}">{{ g.gauge_no or 'Nr. fehlt' }}</a></td>
                         <td>{{ g.name or '–' }}</td>
-                        <td class="mg-due">{{ display_date(g.next_calibration) }}</td>
+                        <td class="mg-due">
+                        {% for item in schedule(g) %}
+                            <div class="mg-{{ date_status(item.due) }}">{{ item.label }} · {{ 'Nicht bestanden' if item.failed else display_date(item.due) if item.due else 'Offen' }}</div>
+                        {% else %}Altbestand · {{ display_date(g.next_calibration) }}{% endfor %}
+                        </td>
                         <td>{{ badge(g,due[g.id]) }}</td>
-                        {% if can_edit %}<td class="mg-cal"><a class="btn-secondary" href="{{ url_for('.gauge_calibration_new',gauge_id=g.id) }}">Kalibrieren</a></td>{% endif %}
+                        <td class="mg-code">{{ 'Individuell' if g.group_code=='custom' else g.group_code or '–' }}</td>
+                        <td class="mg-variant">{{ g.variant or '–' }}</td>
+                        {% if can_edit %}<td class="mg-cal"><a class="btn-secondary" href="{{ url_for('.gauge_calibration_new',gauge_id=g.id) }}">{{ 'Kalibrieren' if schedule(g) else 'Zuordnen' }}</a></td>{% endif %}
                         <td class="mg-site">{{ g.location or '–' }}</td><td class="mg-extra">{{ g.gauge_type or '–' }}</td><td class="mg-extra">{{ g.serial_no or '–' }}</td><td class="mg-extra">{{ g.manufacturer or '–' }}</td>
                     </tr>
                 {% endfor %}

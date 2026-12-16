@@ -10,9 +10,15 @@ from factoryos.extensions import db
 from factoryos.modules.quality.gauges.models import Gauge, GaugeCalibration
 
 COLUMNS = {
-    "gauge": {"measuring_range": "VARCHAR(100)", "resolution": "VARCHAR(100)",
+    "gauge": {"group_code": "VARCHAR(3)", "variant": "VARCHAR(10)",
+              "internal_interval": "INTEGER", "internal_last": "DATE",
+              "internal_due": "DATE", "internal_failed": "BOOLEAN",
+              "external_interval": "INTEGER", "external_last": "DATE",
+              "external_due": "DATE", "external_failed": "BOOLEAN",
+              "measuring_range": "VARCHAR(100)", "resolution": "VARCHAR(100)",
               "comment": "TEXT", "revision": "INTEGER NOT NULL DEFAULT 1"},
-    "gauge_calibration": {"laboratory": "VARCHAR(150)", "recorded_by": "VARCHAR(100)",
+    "gauge_calibration": {"inspection_scope": "VARCHAR(10)", "interval_months": "INTEGER",
+                          "laboratory": "VARCHAR(150)", "recorded_by": "VARCHAR(100)",
                           "certificate_size": "INTEGER", "certificate_pdf": "BLOB"},
 }
 
