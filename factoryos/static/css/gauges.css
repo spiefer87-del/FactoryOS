@@ -106,3 +106,17 @@
   .mg #gauge-list td.mg-site {grid-area:5/1}
   .mg .mg-badge {white-space:normal}
 }
+
+.mg #mg-groups td:nth-child(2) {overflow-wrap:anywhere}
+.mg .mg-schedule .mg-confirm {line-height:1.55}
+@media(max-width:760px){
+  .mg #mg-groups,.mg #mg-groups tbody {display:block}
+  .mg #mg-groups thead {display:none}
+  .mg #mg-groups tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px 10px;padding:14px 0;border-top:1px solid #dfe6f0}
+  .mg #mg-groups td {display:block;border:0;padding:0;min-width:0;width:auto;white-space:normal;overflow-wrap:anywhere}
+  .mg #mg-groups td:nth-child(7) {grid-area:1/2;text-align:right}
+  .mg #mg-groups td:nth-child(2) {grid-column:1/-1;font-weight:600}
+  .mg #mg-groups td:nth-child(3) {grid-column:1/-1;color:#566780}
+  .mg #mg-groups td[data-label]::before {content:attr(data-label) " ";color:#566780;font-size:.86rem}
+  .mg #mg-groups td:nth-child(8) a {width:100%;padding:8px 4px;font-size:.9rem}
+}

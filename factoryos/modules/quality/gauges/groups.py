@@ -9,12 +9,8 @@ class Group(NamedTuple):
     variant: str
     months: int | None
 
-    @property
-    def title(self):
-        return self.name + (" · " + self.variant if self.variant else "")
 
-
-GROUPS = {
+DEFAULT_GROUPS = {
     "100": Group("Messschieber", "analog", 24),
     "120": Group("Messschieber", "digital", 24),
     "200": Group("Bügelmessschraube", "analog", 24),
@@ -29,7 +25,7 @@ GROUPS = {
     "700": Group("Drehmomentschlüssel", "analog", 24),
     "800": Group("Artikelbezogene Hilfs- und Prüfmittel", "", None),
 }
-TYPES = tuple(dict.fromkeys([g.name for g in GROUPS.values()] + [
+EXTRA_TYPES = (
     "Messuhr", "Höhenmessgerät", "Grenzlehrdorn", "Gewindelehre", "Waage",
-    "Profilprojektor", "Koordinatenmessgerät", "Sonstiges"]))
+    "Profilprojektor", "Koordinatenmessgerät", "Sonstiges")
 SCOPES = {"internal": "Intern", "external": "Extern"}

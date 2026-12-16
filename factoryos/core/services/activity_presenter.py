@@ -14,7 +14,7 @@ FIELD_LABELS.update({key: value[0] for key, value in NUMBER_FIELDS.items()})
 FIELD_LABELS.update(dict(zip(KEYS,HEADERS)))
 ENTITY_LABELS = {'article':'Artikel','tool':'Werkzeug','machine':'Maschine','material':'Material',
     'order':'Auftrag','sampling':'Musterung','project':'Projekt','customer':'Kunde',
-    'user':'Benutzer','role':'Rolle','gauge':'Messmittel','qm_plan':'Prüfplan','dimension_report':'Maßbericht',
+    'user':'Benutzer','role':'Rolle','gauge':'Messmittel','gauge_group':'Prüfmittelgruppe','qm_plan':'Prüfplan','dimension_report':'Maßbericht',
     'inventory':'Lagerjournal','calendar':'Produktionskalender'}
 REPORT_ACTIONS = {
     'create': 'Maßbericht angelegt', 'legacy_create': 'Maßbericht angelegt (Altbestand)',

@@ -5,6 +5,16 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.5.1",
+        "date": "16.12.2026",
+        "title": "Prüfmittelgruppen selbst verwalten",
+        "summary": "Unter Qualität → Messmittel → Prüfmittelgruppen könnt ihr eigene Gruppen anlegen und vorhandene bearbeiten.",
+        "changes": (
+            ("Gruppen pflegen", "Ändert Nummer, Messmittelart oder Ausführung. Inaktive Gruppen bleiben bei zugeordneten Messmitteln und im Filter erhalten."),
+            ("Intervallvorschläge", "Legt für interne und externe Prüfungen eigene Vorschläge fest. Die Fristen und Intervalle bestehender Messmittel bleiben erhalten."),
+        ),
+    },
+    {
         "version": "1.5",
         "date": "16.12.2026",
         "title": "Messmittel intern und extern prüfen",

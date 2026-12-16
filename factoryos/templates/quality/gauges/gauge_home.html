@@ -3,6 +3,7 @@
 {% block title %}Messmittel{% endblock %}
 {% block subtitle %}<p>Kalibriertermine und Einsatzstatus · Stand {{ display_date(today) }}</p>{% endblock %}
 {% block actions %}
+<a class="btn-secondary" href="{{ url_for('.group_list') }}">Prüfmittelgruppen</a>
 {% if can_edit %}<a class="btn-primary" href="{{ url_for('.gauge_new') }}">+ Messmittel anlegen</a>{% endif %}
 {% endblock %}
 {% block main %}
@@ -25,7 +26,7 @@
         <label>Standort<select name="site"><option value="">Alle Standorte</option>{% for site in sites %}<option {% if filters.site==site %}selected{% endif %}>{{ site }}</option>{% endfor %}</select></label>
         <label>Status<select name="state"><option value="">Alle Status</option>{{ options(states.items(),filters.state) }}</select></label>
         <label class="mg-group-filter">Prüfmittelgruppe<select name="group"><option value="">Alle Gruppen</option>
-            {% for code,item in groups.items() %}<option value="{{ code }}" {% if filters.group==code %}selected{% endif %}>{{ code }} · {{ item.title }}</option>{% endfor %}
+            {% for code,item in groups.items() %}<option value="{{ code }}" {% if filters.group==code %}selected{% endif %}>{{ code }} · {{ item.title }}{{ ' (inaktiv)' if not item.active }}</option>{% endfor %}
             <option value="custom" {% if filters.group=='custom' %}selected{% endif %}>Individuell</option>
         </select></label>
         <label>Ausführung<select name="variant"><option value="">Alle Ausführungen</option>{{ options([('analog','Analog'),('digital','Digital')],filters.variant) }}</select></label>

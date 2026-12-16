@@ -1,0 +1,36 @@
+{% extends 'quality/gauges/base.html' %}
+{% block title %}Prüfmittelgruppen{% endblock %}
+{% block subtitle %}<p>{{ groups|length }} Gruppen · {{ groups.values()|selectattr('active')|list|length }} aktiv</p>{% endblock %}
+{% block actions %}
+{% if can_edit %}<a class="btn-primary" href="{{ url_for('.group_form') }}">+ Gruppe anlegen</a>{% endif %}
+{% endblock %}
+{% block main %}
+<section class="mg-panel">
+    <p class="mg-muted">Die Intervalle sind Vorschläge in Monaten. Über die Anzahl öffnest du die zugeordneten Messmittel.</p>
+    <div class="fos-table-wrapper">
+        <div class="fos-table-container">
+            <table class="fos-table" id="mg-groups">
+                <thead><tr>
+                    <th>Gruppe</th><th>Messmittelart</th><th>Ausführung</th><th>Intern</th><th>Extern</th>
+                    <th>Messmittel</th><th>Status</th>{% if can_edit %}<th>Aktion</th>{% endif %}
+                </tr></thead>
+                <tbody>
+                {% for code,item in groups.items() %}
+                <tr>
+                    <td><strong>{{ code }}</strong></td>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.variant or '–' }}</td>
+                    <td data-label="Intern">{{ item.internal_interval or '–' }}</td>
+                    <td data-label="Extern">{{ item.external_interval or '–' }}</td>
+                    <td data-label="Messmittel">{% if counts.get(code) %}<a class="table-main-link" href="{{ url_for('.gauge_home',group=code) }}" aria-label="{{ counts[code] }} Messmittel in Gruppe {{ code }}">{{ counts[code] }}</a>{% else %}0{% endif %}</td>
+                    <td><span class="mg-badge {{ 'mg-ok' if item.active }}">{{ 'Aktiv' if item.active else 'Inaktiv' }}</span></td>
+                    {% if can_edit %}<td><a class="btn-secondary" href="{{ url_for('.group_form',group_id=item.id) }}" aria-label="Gruppe {{ code }} bearbeiten">Bearbeiten</a></td>{% endif %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="fos-pagination" data-table="mg-groups"></div>
+    </div>
+</section>
+{% endblock %}

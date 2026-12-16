@@ -4,13 +4,14 @@
 {% block main %}
 <form method="post" data-master>
     {{ token(gauge) }}
+    <input type="hidden" name="group_version">
     <section class="mg-panel mg-grid">
         <h2 class="mg-wide">Messmittel und Prüfmittelgruppe</h2>
         <label class="mg-wide">Prüfmittelgruppe *
             <select name="group_code" required>
                 <option value="">Messmittel und Ausführung auswählen</option>
                 {% for code,item in groups.items() %}
-                <option value="{{ code }}" data-kind="{{ item.name }}" data-variant="{{ item.variant }}" data-months="{{ item.months or '' }}" {% if values.get('group_code')==code %}selected{% endif %}>{{ code }} · {{ item.title }}{% if item.months %} · {{ item.months }} Monate{% endif %}</option>
+                <option value="{{ code }}" data-kind="{{ item.name }}" data-variant="{{ item.variant }}" data-internal="{{ item.internal_interval or '' }}" data-external="{{ item.external_interval or '' }}" data-version="{{ item.id }}-{{ item.revision }}" {% if values.get('group_code')==code %}selected{% endif %}>{{ code }} · {{ item.title }}{{ ' (inaktiv)' if not item.active }}</option>
                 {% endfor %}
                 <option value="custom" {% if values.get('group_code')=='custom' %}selected{% endif %}>Individuell · eigene Messmittelart</option>
             </select>
@@ -53,7 +54,7 @@
                 <label>{{ title }} · Intervall in Monaten
                     <input type="number" name="{{ key }}_interval" value="{{ values.get(key ~ '_interval') or '' }}" min="1" max="120" placeholder="Nicht geplant" data-interval>
                 </label>
-                <button class="btn-secondary" type="button" data-suggest hidden></button>
+                <button class="btn-secondary" type="button" data-suggest="{{ key }}" hidden></button>
                 {% if not gauge %}
                 <label>Letzte bestandene Prüfung · {{ title|lower }}
                     <input type="date" name="{{ key }}_last" max="{{ today }}" value="{{ values.get(key ~ '_last','') }}" data-cal-date>

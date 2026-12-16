@@ -21,7 +21,7 @@ ENTITY_LABELS = {
     'machine': 'Maschinen', 'material': 'Materialien', 'tool_error': 'Fehlermeldungen',
     'order': 'Aufträge', 'sampling': 'Musterungen', 'customer': 'Kunden',
     'masterbatch': 'Masterbatches', 'qm_plan': 'Prüfpläne', 'dimension_report': 'Maßberichte',
-    'inventory':'Lagerjournal','gauge':'Messmittel','role':'Rollen und Berechtigungen',
+    'inventory':'Lagerjournal','gauge':'Messmittel','gauge_group':'Prüfmittelgruppen','role':'Rollen und Berechtigungen',
     'user':'Benutzer','calendar':'Produktionskalender',
 }
 LIMITS = ('5', '15', '25', '50', 'all')
@@ -52,7 +52,7 @@ def activity_feed(entity_type=None, limit='50', actor=None, search=''):
 
     ordinary = ChangeLog.query.options(joinedload(ChangeLog.user))
     if not has_permission(current_user,'quality.view'):
-        ordinary=ordinary.filter(~ChangeLog.entity_type.in_(('gauge','qm_plan','dimension_report')))
+        ordinary=ordinary.filter(~ChangeLog.entity_type.in_(('gauge','gauge_group','qm_plan','dimension_report')))
     if not has_permission(current_user,'inventory.view'):
         ordinary=ordinary.filter(ChangeLog.entity_type!='inventory')
     if not has_permission(current_user, 'tools.view'):

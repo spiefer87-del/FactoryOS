@@ -8,7 +8,8 @@ if (master) {
     const name = fields.namedItem("name");
     let lastSuggestion = "";
     function updateGroup(changed) {
-        const {kind, variant, months} = selected();
+        const {kind, variant, version} = selected();
+        fields.group_version.value = version || "";
         fields.gauge_type.readOnly = Boolean(kind);
         fields.gauge_type.required = group.value === "custom";
         fields.variant.disabled = Boolean(kind);
@@ -21,8 +22,9 @@ if (master) {
             }
         }
         master.querySelectorAll("[data-suggest]").forEach(button => {
+            const months = selected()[button.dataset.suggest];
             button.hidden = !months;
-            button.textContent = months ? "Vorschlag übernehmen · " + months + " Monate" : "";
+            button.textContent = months ? "Vorschlag übernehmen · " + months + (months === "1" ? " Monat" : " Monate") : "";
         });
     }
     group.addEventListener("change", () => updateGroup(true));
@@ -53,7 +55,7 @@ if (master) {
         input.addEventListener("input", refresh);
         refresh();
         box.querySelector("[data-suggest]").addEventListener("click", () => {
-            input.value = selected().months;
+            input.value = selected()[box.querySelector("[data-suggest]").dataset.suggest];
             input.dispatchEvent(new Event("input", {bubbles:true}));
         });
     });

@@ -1,0 +1,39 @@
+{% extends 'quality/gauges/base.html' %}
+{% from 'quality/gauges/forms.html' import token, options with context %}
+{% block title %}{{ 'Prüfmittelgruppe ' ~ group.group_code ~ ' bearbeiten' if group else 'Prüfmittelgruppe anlegen' }}{% endblock %}
+{% block main %}
+<form class="mg-panel mg-grid" method="post">
+    {{ token(group) }}
+    <label>Gruppennummer *
+        <input required name="group_code" maxlength="16" value="{{ values.get('group_code','') }}" placeholder="z. B. 130">
+        <small>Bis zu 16 Zeichen aus A–Z, 0–9, Bindestrich und Unterstrich.</small>
+    </label>
+    <label>Messmittelart *
+        <input required name="name" maxlength="50" value="{{ values.get('name','') }}" placeholder="z. B. Messuhr">
+    </label>
+    <label>Ausführung
+        <select name="variant">{{ options([('', 'Ohne Zuordnung'), ('analog','Analog'), ('digital','Digital')], values.get('variant','')) }}</select>
+    </label>
+    <label>Status
+        <select required name="active">{{ options([('1','Aktiv'), ('0','Inaktiv')],values.get('active')) }}</select>
+        <small>Inaktive Gruppen bleiben bei bisherigen Zuordnungen sichtbar.</small>
+    </label>
+    {% for key,title in scopes.items() %}
+    <label>{{ title }} · Vorschlag in Monaten
+        <input type="number" min="1" max="120" name="{{ key }}_interval" value="{{ values.get(key ~ '_interval') or '' }}" placeholder="Kein Vorschlag">
+    </label>
+    {% endfor %}
+    <small class="mg-wide">Die QS übernimmt Vorschläge bei Bedarf im Messmittel. Bestehende Intervalle und Prüftermine bleiben unverändert.</small>
+    {% if count %}
+    <div class="mg-wide mg-schedule">
+        <a class="table-main-link" href="{{ url_for('.gauge_home',group=group.group_code) }}">{{ count }} {{ 'zugeordnetes' if count==1 else 'zugeordnete' }} Messmittel</a>
+        <label class="mg-confirm"><input type="checkbox" name="confirm_count" value="{{ count }}"> Änderungen an Nummer, Messmittelart oder Ausführung für alle zugeordneten Messmittel übernehmen.</label>
+        <small>Nur bei Änderungen dieser drei Felder erforderlich. Die individuelle Bezeichnung jedes Messmittels bleibt erhalten.</small>
+    </div>
+    {% endif %}
+    <div class="mg-actions mg-wide">
+        <button class="btn-primary" type="submit">Gruppe speichern</button>
+        <a class="btn-secondary" href="{{ url_for('.group_list') }}">Abbrechen</a>
+    </div>
+</form>
+{% endblock %}

@@ -18,6 +18,7 @@ from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.admin.permissions.models import Permission
 from factoryos.models.user import User
 from scripts.upgrade_gauges import run_upgrade, COLUMNS
+from factoryos.modules.quality.gauges.groups import DEFAULT_GROUPS
 
 BASE = "/quality/gauges/"
 CSRF = "gauge-test"
@@ -223,7 +224,7 @@ with app.app_context():
     for code, variant, months in [("100","analog",24), ("120","digital",24), ("200","analog",24),
             ("220","digital",24), ("300","analog",24), ("320","digital",24), ("370","digital",24),
             ("400","",60), ("450","",60), ("500","",24), ("600","digital",60), ("700","analog",24), ("800","",None)]:
-        group = svc.GROUPS[code]
+        group = DEFAULT_GROUPS[code]
         assert group.variant==variant and group.months==months
     assert admin.post(BASE+"new",data=values | dict(gauge_no="MM-NEW",internal_interval="")).status_code==422
 print("PASS: Messmittel, Gruppen, interne und externe Fristen, Migration, Status, Rechte, Zertifikate, Aktivitäten, Prüfpläne")

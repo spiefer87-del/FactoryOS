@@ -1,5 +1,7 @@
 from datetime import datetime
+from sqlalchemy import event
 from factoryos.extensions import db
+from .groups import DEFAULT_GROUPS
 
 
 class Gauge(db.Model):
@@ -32,7 +34,7 @@ class Gauge(db.Model):
         index=True
     )
 
-    group_code = db.Column(db.String(3))
+    group_code = db.Column(db.String(16))
     variant = db.Column(db.String(10))
     internal_interval = db.Column(db.Integer)
     internal_last = db.Column(db.Date)
@@ -98,3 +100,29 @@ class GaugeCalibration(db.Model):
         default=datetime.utcnow,
         index=True
     )
+
+
+class GaugeGroup(db.Model):
+    __tablename__ = "gauge_group"
+    id = db.Column(db.Integer, primary_key=True)
+    group_code = db.Column(db.String(16), nullable=False, unique=True)
+    name = db.Column(db.String(50), nullable=False)
+    variant = db.Column(db.String(10), nullable=False, default="")
+    internal_interval = db.Column(db.Integer)
+    external_interval = db.Column(db.Integer)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    revision = db.Column(db.Integer, nullable=False, default=1)
+
+    @property
+    def title(self):
+        return self.name + (" · " + self.variant if self.variant else "")
+
+
+@event.listens_for(GaugeGroup.__table__, "after_create")
+def seed_groups(table, connection, **kwargs):
+    # Only on first creation. Renamed or disabled groups must survive later upgrades.
+    connection.execute(table.insert(), [
+        dict(group_code=code, name=item.name, variant=item.variant,
+             internal_interval=item.months, external_interval=item.months)
+        for code, item in DEFAULT_GROUPS.items()
+    ])

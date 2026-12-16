@@ -10,8 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from factoryos.core.access_control import allowed, valid_csrf
 from factoryos.core.services.change_log_service import log_change
 from factoryos.extensions import db
-from .models import Gauge, GaugeCalibration
-from .groups import GROUPS, SCOPES
+from .models import Gauge, GaugeCalibration, GaugeGroup
+from .groups import EXTRA_TYPES, SCOPES
+from . import group_service
 from . import calibration_service as service
 
 bp = Blueprint("quality_gauges", __name__, url_prefix="/quality/gauges")
@@ -29,9 +30,9 @@ def protect():
 @bp.context_processor
 def common():
     return dict(states=service.STATES, due_labels=service.DUE, results=service.RESULTS,
-                today=service.today(), usable=service.usable, gauge_types=service.TYPES,
+                today=service.today(), usable=service.usable,
                 can_edit=allowed("quality.inspect"), display_date=display_date,
-                groups=GROUPS, scopes=SCOPES, schedule=service.schedule, date_status=service.date_status,
+                scopes=SCOPES, schedule=service.schedule, date_status=service.date_status,
                 priority_due=service.priority_due)
 
 
@@ -53,6 +54,8 @@ def detail(gauge_id):
 @bp.errorhandler(service.Conflict)
 def conflict(error):
     db.session.rollback()
+    if request.endpoint == "quality_gauges.group_form":
+        return render_template("quality/gauges/group_conflict.html", error=str(error)), 409
     return render_template("quality/gauges/conflict.html", error=str(error),
                            gauge_id=request.view_args.get("gauge_id")), 409
 
@@ -92,7 +95,7 @@ def register():
 @bp.get("/")
 @login_required
 def gauge_home():
-    return render_template("quality/gauges/gauge_home.html", **register())
+    return render_template("quality/gauges/gauge_home.html", groups=group_service.catalog(), **register())
 
 
 @bp.get("/export.csv")
@@ -160,7 +163,11 @@ def master_form(gauge):
             error = str(exc) if isinstance(exc, ValueError) else "Die Messmittelnummer ist bereits vergeben."
     from ..inspection_plan.models import QualityInspectionGaugeCheck as Check
     linked = gauge is not None and Check.query.filter_by(gauge_id=gauge.id).first() is not None
+    groups = {k: v for k,v in group_service.catalog().items()
+              if v.active or (gauge and gauge.group_code == k)}
+    types = dict.fromkeys([v.name for v in groups.values()] + list(EXTRA_TYPES))
     return render_template("quality/gauges/master.html", gauge=gauge, error=error, linked=linked,
+        groups=groups, gauge_types=types,
         fields=service.FIELDS, sites=db.session.scalars(db.select(Gauge.location).distinct().order_by(Gauge.location)).all(),
         values=request.form if error else (service.snapshot(gauge, service.TRACKED) if gauge else {})), 422 if error else 200
 
@@ -303,3 +310,33 @@ def gauge_label(gauge_id):
     stream.seek(0)
     return send_file(stream, mimetype="application/pdf", as_attachment=True,
                      download_name=secure_filename(f"Messmittel-{number}.pdf"))
+
+
+@bp.get("/groups")
+@login_required
+def group_list():
+    groups = group_service.catalog()
+    counts = dict(db.session.execute(db.select(Gauge.group_code, db.func.count(Gauge.id))
+                  .group_by(Gauge.group_code)).all())
+    return render_template("quality/gauges/group_list.html", groups=groups, counts=counts)
+
+
+@bp.route("/groups/new", methods=["GET", "POST"])
+@bp.route("/groups/<int:group_id>/edit", methods=["GET", "POST"])
+@login_required
+def group_form(group_id=None):
+    group = GaugeGroup.query.get_or_404(group_id) if group_id is not None else None
+    error = None
+    if request.method == "POST":
+        try:
+            changed = group_service.save_group(group, request.form, revision() if group else None)
+            flash("Prüfmittelgruppe gespeichert." if changed else "Keine Änderungen.", "success")
+            return redirect(url_for(".group_list"), code=303)
+        except (ValueError, IntegrityError) as exc:
+            db.session.rollback()
+            error = str(exc) if isinstance(exc, ValueError) else "Die Gruppennummer ist bereits vergeben."
+    count = Gauge.query.filter_by(group_code=group.group_code).count() if group else 0
+    values = service.snapshot(group, group_service.FIELDS) if group else {}
+    values["active"] = "1" if not group or group.active else "0"
+    return render_template("quality/gauges/group_form.html", group=group, count=count,
+                           values=request.form if error else values, error=error), 422 if error else 200

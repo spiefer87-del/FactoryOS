@@ -7,9 +7,10 @@ from sqlalchemy import inspect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from factoryos.extensions import db
-from factoryos.modules.quality.gauges.models import Gauge, GaugeCalibration
+from factoryos.modules.quality.gauges.models import Gauge, GaugeCalibration, GaugeGroup
 
 COLUMNS = {
+    "gauge_group": {},
     "gauge": {"group_code": "VARCHAR(3)", "variant": "VARCHAR(10)",
               "internal_interval": "INTEGER", "internal_last": "DATE",
               "internal_due": "DATE", "internal_failed": "BOOLEAN",
@@ -33,7 +34,7 @@ def run_upgrade(check_only=False):
         for name in ("users", "change_logs", "qm_gauge_checks"):
             if not inspector.has_table(name):
                 raise RuntimeError(f"FactoryOS-Tabelle {name} fehlt. Installation prüfen.")
-        for model in (Gauge, GaugeCalibration):
+        for model in (Gauge, GaugeCalibration, GaugeGroup):
             table = model.__table__
             if not inspector.has_table(table.name):
                 if not check_only:

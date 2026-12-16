@@ -14,7 +14,7 @@ READ = {
     "production": {"dashboard", "booking_dashboard"},
     "projects": {"dashboard"},
     "quality": {"dashboard"},
-    "quality_gauges": {"gauge_home", "gauge_detail", "gauge_export"},
+    "quality_gauges": {"gauge_home", "gauge_detail", "gauge_export", "group_list"},
     "inspection": {"dashboard", "quality_inspection_plan", "tools_by_article"},
 }
 EXPLICIT = {
@@ -31,6 +31,7 @@ EXPLICIT = {
     "projects.projects_create": "projects.create", "projects.projects_start": "projects.work", "projects.projects_stop": "projects.work",
     "sampling.complete": "sampling.release", "sampling.external_followup": "sampling.release", "sampling.stop_booking": "production.stop",
     "sampling.export_pdf": "sampling.pdf_export", "sampling.print_order": "sampling.pdf_export",
+    "quality_gauges.group_form": "quality.inspect",
     "quality_gauges.gauge_label": "quality.pdf_export", "quality_gauges.gauge_certificate": "quality.pdf_export",
     "quality_gauges.gauge_edit": "quality.inspect", "quality_gauges.gauge_upload": "quality.inspect",
     "quality_gauges.gauge_new": "quality.inspect", "quality_gauges.gauge_calibration_new": "quality.inspect", "quality_gauges.gauge_update_status": "quality.inspect",

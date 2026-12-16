@@ -8,8 +8,8 @@ from sqlalchemy import func
 
 from factoryos.core.services.change_log_service import log_change, record_entity, snapshot
 from factoryos.extensions import db
-from .models import Gauge, GaugeCalibration
-from .groups import GROUPS, SCOPES, TYPES
+from .models import Gauge, GaugeCalibration, GaugeGroup
+from .groups import SCOPES
 
 STATES = {"active": "Aktiv", "inspection": "In Prüfung", "blocked": "Gesperrt", "inactive": "Außer Betrieb"}
 DUE = {"overdue": "Überfällig", "warning": "Binnen 30 Tagen", "ok": "Im Zeitplan", "unknown": "Ohne Termin"}
@@ -130,11 +130,18 @@ def master_values(data, gauge=None):
         values["calibration_interval"] = parse_interval(data["calibration_interval"])
         return values
     code = data.get("group_code")
-    if code not in GROUPS and code != "custom":
-        raise ValueError("Bitte die Prüfmittelgruppe oder eine eigene Messmittelart wählen.")
     values["group_code"] = code
-    if code in GROUPS:
-        group = GROUPS[code]
+    if code != "custom":
+        if not gauge:
+            # Acquire the same SQLite write lock as group edits before reading the group.
+            db.session.execute(db.update(GaugeGroup).where(GaugeGroup.group_code == code)
+                               .values(revision=GaugeGroup.revision))
+        group = GaugeGroup.query.filter_by(group_code=code).populate_existing().first()
+        if not group or (not group.active and (not gauge or gauge.group_code != code)):
+            raise ValueError("Bitte eine aktive Prüfmittelgruppe oder eine eigene Messmittelart wählen.")
+        token = data.get("group_version")
+        if token and token != f"{group.id}-{group.revision}":
+            raise ValueError("Die Gruppe wurde zwischenzeitlich geändert. Bitte Ausführung und Intervalle prüfen.")
         values.update(gauge_type=group.name, variant=group.variant)
     else:
         variant = data.get("variant", "")
