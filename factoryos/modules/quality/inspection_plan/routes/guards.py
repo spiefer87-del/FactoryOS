@@ -15,7 +15,7 @@ from ..services.edit_lock import renew
 def guard_plan_mutation():
     if request.method not in ('POST','PUT','PATCH','DELETE') or not current_user.is_authenticated:return
     if not valid_csrf():abort(400,'Formular abgelaufen. Bitte neu laden; es wurde nichts gespeichert.')
-    if request.endpoint in ('inspection.quality_edit_lock', 'inspection.quality_create', 'inspection.quality_delete_plan'):
+    if request.endpoint in ('inspection.quality_edit_lock', 'inspection.quality_plan_watch', 'inspection.quality_create', 'inspection.quality_delete_plan'):
         return
     args=request.view_args or {}
     data=request.get_json(silent=True) if request.is_json else request.form

@@ -12,6 +12,7 @@ from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.production.models import TimeBooking
 from factoryos.modules.quality.gauges.calibration_service import schedule, today
 from factoryos.modules.quality.gauges.models import Gauge
+from . import plan_watch
 from .models import AdditionalRecipient, Channel, Notice, Recipient, Monitor, Message, MessageContext
 
 TOPICS = {"gauges": "Messmittel", "faults": "Maschinenstörungen"}
@@ -29,6 +30,8 @@ def users():
 
 def inbox(user):
     topics = [key for key in TOPICS if eligible(user, key)]
+    if plan_watch.permitted(user):
+        topics.append(plan_watch.TOPIC)
     return Notice.query.filter(Notice.user_id == user.id, Notice.topic.in_(topics))
 
 
@@ -113,11 +116,13 @@ def scan(day=None, *, heartbeat=True):
                           delivery=row["delivery"], retry_at=None, attempts=0),
                 where=Notice.resolved_at.isnot(None))
             db.session.execute(stmt)
-    for notice in Notice.query.filter_by(resolved_at=None).populate_existing():
+    # Only recurring machine and calibration events are auto-resolved.
+    for notice in Notice.query.filter(Notice.resolved_at.is_(None), Notice.topic.in_(list(TOPICS))).populate_existing():
         if (notice.user_id, notice.event_key) not in active:
             notice.resolved_at = now
             if notice.delivery in ("pending", "retry", "sending"):
                 notice.delivery = "cancelled"
+    plan_watch.notify_available()
     if heartbeat:
         state.last_scan = now
     db.session.commit()

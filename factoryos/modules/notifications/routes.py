@@ -14,7 +14,7 @@ from factoryos.extensions import db
 from factoryos.models.machine import Machine
 from factoryos.models.user import User
 from factoryos.modules.quality.gauges.models import Gauge
-from . import service, telegram, mail, files
+from . import service, telegram, mail, files, plan_watch
 from .models import Channel, Notice, Recipient, MessageContext, MessageFile
 
 bp = Blueprint("notifications", __name__)
@@ -97,6 +97,14 @@ def read():
             db.session.commit()
             if internal:
                 return redirect(url_for(".message", mid=item_id), 303)
+            if item.topic == plan_watch.TOPIC:
+                from factoryos.modules.quality.inspection_plan.models import QualityInspectionPlanVersion as Version
+                latest = Version.query.filter_by(plan_id=item.target).order_by(Version.id.desc()).first()
+                if not latest:
+                    flash("Dieser Prüfplan ist nicht mehr vorhanden.", "warning")
+                    return redirect(url_for(".index"), 303)
+                return redirect(url_for("inspection.quality_version_edit",
+                                        plan_id=item.target, version_id=latest.id), 303)
             if item.topic == "gauges":
                 return redirect(url_for("quality_gauges.gauge_detail", gauge_id=item.target), 303)
             return redirect(url_for("production.machine_control", machine_id=item.target), 303)

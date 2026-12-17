@@ -1,0 +1,36 @@
+FactoryOS 1.8.1 · Benachrichtigung für belegte Prüfpläne · 17.12.2026
+Patch für FactoryOS 1.8 (d366a34b1a1935dd51abc41c6373dca7f50e1d02) mit SQLite.
+
+Installation auf dem Raspberry Pi
+
+1. Bisherigen Code sichern und eigene Änderungen abgleichen. Die ZIP entpacken.
+   Die Ordner factoryos und scripts mit der vorhandenen Ordnerstruktur in
+   GitHub im Branch main zusammenführen. Keine vorhandenen Ordner löschen.
+2. Als Benutzer factoryos im Wartungsfenster ausführen
+
+cd /home/factoryos/FactoryOS && git pull --ff-only origin main && bash scripts/install_plan_watch.sh
+
+3. Beide Dienste sollten „active“ melden
+
+sudo systemctl is-active factoryos.service factoryos-notifications.timer
+
+Das Skript prüft den Datenbankstand lesend und testet die Funktion in einer
+separaten SQLite-Datenbank im Arbeitsspeicher. Danach sichert der vorhandene
+Benachrichtigungs-Installer die Datenbank unter /home/factoryos/backups,
+ergänzt notification_plan_watch und startet den Webdienst neu. Der Timer
+prüft die Meldungen minütlich. Bei Fehlern die Ausgabe sichern, die Ursache
+prüfen und den Installer nach der Korrektur erneut starten.
+
+Funktionstest
+
+Mit zwei QS-Konten denselben aktuellen Prüfplan öffnen. Im zweiten Konto
+neben „Erneut öffnen“ auf „Benachrichtigen, wenn frei“ klicken. Die Auswahl
+ist freiwillig, persönlich und bis zur Freigabe über denselben Bereich
+abbestellbar. Die Seite kann geschlossen werden.
+
+Im ersten Konto „Bearbeitung beenden“ wählen. Im zweiten Konto erscheint
+eine einmalige Nachricht im Posteingang der Glocke. Die Glocke aktualisiert
+sich regelmäßig. Bei Verbindungsabbruch läuft die Sperre nach drei Minuten
+ohne Verlängerung ab. Der nächste Prüflauf meldet einen freien Plan.
+„Prüfplan öffnen“ führt zur aktuellen Revision und prüft die Sperre erneut.
+Eine Nachricht reserviert den Plan nicht. Der Versand bleibt in FactoryOS.

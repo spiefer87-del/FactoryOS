@@ -5,6 +5,16 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.8.1",
+        "date": "17.12.2026",
+        "title": "Benachrichtigung für belegte Prüfpläne",
+        "summary": "Wähle neben „Erneut öffnen“ die Option „Benachrichtigen, wenn frei“.",
+        "changes": (
+            ("Glocke", "Wenn die Bearbeitung endet oder die Sperre abläuft, erhältst du einmalig eine Nachricht mit einem Link zur aktuellen Revision. Du kannst sie vorher abbestellen."),
+            ("Bearbeitung", "Die automatische Verlängerung der Sperre verwendet jetzt die richtige Zieladresse, auch wenn der Button zum Beenden denselben Feldnamen hat."),
+        ),
+    },
+    {
         "version": "1.8",
         "date": "17.12.2026",
         "title": "Prüfpläne gemeinsam bearbeiten",

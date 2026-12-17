@@ -11,7 +11,8 @@
         const body = new FormData(form);
         body.set('action', 'renew');
         try {
-            const result = await fetch(form.action, {method: 'POST', credentials: 'same-origin', body});
+            // The release button is named "action" and may shadow form.action.
+            const result = await fetch(form.getAttribute('action'), {method: 'POST', credentials: 'same-origin', body});
             if (result.status === 204) {
                 status.textContent = label;
             } else if (result.redirected || [400, 401, 403, 409].includes(result.status)) {

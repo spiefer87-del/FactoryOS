@@ -116,4 +116,12 @@ class MessageFile(db.Model):
     content = db.deferred(db.Column(db.LargeBinary, nullable=False))
 
 
-TABLES = (Recipient, AdditionalRecipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)
+class PlanWatch(db.Model):
+    """One pending request per person and inspection plan."""
+    __tablename__ = "notification_plan_watch"
+    plan_id = db.Column(db.Integer, db.ForeignKey("qm_plans.id", ondelete="CASCADE"), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    request_id = db.Column(db.String(32), nullable=False)
+
+
+TABLES = (PlanWatch, Recipient, AdditionalRecipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)

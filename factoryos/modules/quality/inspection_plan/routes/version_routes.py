@@ -10,6 +10,7 @@ from ..services.builder_service import revision_token, workflow, readiness_error
 from ..services.instruments import choices, suitable
 from . import bp
 from ..services import edit_lock
+from factoryos.modules.notifications import plan_watch
 from ..visual_presets import visual_presets
 
 
@@ -17,10 +18,13 @@ def render_editor(version, errors=None, form_data=None, form_id=None, status=200
     latest=max(version.plan.versions,key=lambda v:v.id)
     current = latest.id == version.id
     authorized = current and allowed('quality.inspect')
-    if authorized and request.method == 'GET':
+    watch_view = request.args.get('watch') == '1' and request.method == 'GET'
+    if authorized and request.method == 'GET' and not watch_view:
         edit_lock.acquire(version)
     holder = edit_lock.active(version.plan_id) if current else None
     owns = authorized and edit_lock.mine(holder)
+    can_watch = bool(authorized and holder and holder.user_id != current_user.id and plan_watch.permitted(current_user))
+    waiting = can_watch and plan_watch.watching(version.plan_id, current_user.id)
     editable = owns and version.status == 'draft'
     devices = choices() if editable else {'dimension': [], 'gauge': []}
     targets={}
@@ -34,7 +38,8 @@ def render_editor(version, errors=None, form_data=None, form_id=None, status=200
         modules=MODULES, visual_presets=visual_presets(), status_labels=STATUS_LABELS, editable=editable, is_current=latest.id==version.id,
         revision_token=revision_token(version), readiness=readiness_errors(version),
         errors=errors or {}, error_targets=targets, form_data=form_data or {}, form_id=form_id,
-        lock_holder=holder, owns_lock=owns, can_workflow=owns),status
+        lock_holder=holder, owns_lock=owns, can_workflow=owns,
+        can_watch=can_watch, waiting=waiting, watch_view=watch_view and authorized),status
 
 
 @bp.route('/<int:plan_id>/version/<int:version_id>/edit', methods=['GET','POST'])
@@ -80,3 +85,18 @@ def quality_edit_lock(plan_id):
     if action == 'release':
         return redirect(url_for('inspection.quality_inspection_plan'), code=303)
     return '', 204
+
+
+@bp.post('/<int:plan_id>/availability')
+@login_required
+def quality_plan_watch(plan_id):
+    # This personal preference never acquires the editor lock.
+    if not plan_watch.permitted(current_user):
+        abort(403)
+    choice = request.form.get('watch')
+    if choice not in ('on', 'off'):
+        abort(400)
+    latest_id = plan_watch.set_watch(plan_id, current_user.id, choice == 'on')
+    db.session.commit()
+    return redirect(url_for('inspection.quality_version_edit', plan_id=plan_id,
+                            version_id=latest_id, watch='1'), 303)
