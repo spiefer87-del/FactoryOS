@@ -14,6 +14,7 @@ from factoryos.modules.quality.inspection_plan.services.marker_service import (
 )
 
 from . import bp
+from ..services.instruments import selection, choices, suitable
 
 
 def marker_response(characteristic):
@@ -24,6 +25,7 @@ def marker_response(characteristic):
         status="ok",
         id=characteristic.id,
         number=characteristic.sort_order,
+        instrument=characteristic.instrument_label,
         name=characteristic.name,
         target_value=characteristic.target_value,
         tolerance_minus=characteristic.tolerance_minus,
@@ -36,6 +38,7 @@ def marker_response(characteristic):
             "quality/inspection_plan/sections/measurement_editor.html",
             section=section, editable=True, new_marker_measurement=characteristic,
             revision_token=revision_token(version), form_id=None,
+            instruments=choices()['dimension'], suitable=suitable,
         ),
         readiness=list(readiness_errors(version).values()),
         history=render_template("quality/inspection_plan/components/change_log.html", version=version),
@@ -99,7 +102,12 @@ def quality_create_characteristic_with_marker():
 
     data = request.json if request.is_json else request.form
 
-    characteristic = create_characteristic_with_marker(data)
+    try:
+        gauge_id = selection(data.get('gauge_id'), 'dimension')
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), 422
+    characteristic = create_characteristic_with_marker(dict(data, gauge_id=gauge_id))
 
     # ==========================================
     # NORMALER FORM SUBMIT

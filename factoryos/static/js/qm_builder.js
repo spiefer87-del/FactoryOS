@@ -16,6 +16,9 @@ async function qmFetch(url, options = {}) {
                 if (details.error) message = details.error;
             }
         }
+        if (response.status === 422 && response.headers.get("Content-Type")?.includes("application/json")) {
+            message = (await response.json()).error || message;
+        }
         alert(message);
         throw new Error(message);
     }
@@ -233,6 +236,8 @@ document.addEventListener("DOMContentLoaded", function(){
         if (markerBase) {
             row.insertCell().textContent = "–";
             row.insertCell().textContent = "Offen";
+        } else {
+            row.insertCell().textContent = data.instrument || "–";
         }
         const addForm = section.querySelector("[data-qm-add-measurement]");
         addForm.insertAdjacentHTML("beforebegin", data.measurement_editor);
@@ -985,6 +990,7 @@ document.addEventListener("DOMContentLoaded", function(){
                         ).value
                 }
                 
+                if (!markerBase) payload.gauge_id = characteristicForm.elements.namedItem("gauge_id")?.value || "";
                 qmFetch(characteristicForm.action, {
                 
                     method:"POST",

@@ -101,8 +101,8 @@
     {% set v = check.section.version %}
     <div class="mg-entry mg-actions">
         <a class="table-main-link" href="{{ url_for('inspection.quality_version_edit',plan_id=v.plan_id,version_id=v.id,_anchor='section-' ~ check.section_id) }}">Prüfplan {{ v.plan.article.article_no if v.plan.article else v.plan_id }} · Rev. {{ v.revision }}</a>
-        <span>{{ plan_states.get(v.status,v.status) }} · {{ check.name }}</span>
+        <span>{{ plan_states.get(v.status,v.status) }} · {{ 'Maßprüfung ' ~ check.display_label if check.section.section_type == 'dimension' else 'Lehrenprüfung · ' ~ check.name }}</span>
     </div>
-    {% else %}<p>Dieses Messmittel ist keiner Lehrenprüfung zugeordnet.</p>{% endfor %}
+    {% else %}<p>Dieses Prüfmittel ist keinem Prüfplan zugeordnet.</p>{% endfor %}
 </section>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% for check in section.gauge_checks %}<article class="qm-check" id="gauge-{{ check.id }}"><h3>{{ loop.index }}. {{ check.name }}</h3><p>{% if check.gauge %}<a class="table-main-link" href="{{ url_for('quality_gauges.gauge_detail',gauge_id=check.gauge.id) }}">{{ check.gauge.gauge_no }} · {{ check.gauge.name }}</a>
-{% if not gauge_usable(check.gauge) %}<strong role="alert">Aktuell nicht einsetzbar – Status oder Kalibriertermin prüfen.</strong>{% endif %}
+{% if not suitable(check.gauge, 'gauge') %}<strong role="alert">Aktuell nicht einsetzbar – Zuordnung, Status oder Kalibriertermin prüfen.</strong>{% endif %}
 {% else %}Nicht zugeordnet{% endif %}{% if check.gauge and check.gauge.next_calibration %} · Kalibrierung fällig {{ check.gauge.next_calibration.strftime('%d.%m.%Y') }}{% endif %}</p><p>{{ check.method }}</p>
 {% if editable %}{% include 'quality/inspection_plan/sections/gauge_form.html' %}<form method="post" action="{{ url_for('inspection.quality_delete_gauge_check',gauge_check_id=check.id) }}" onsubmit="return confirm('Lehrenmerkmal entfernen?')">{{ fields.security() }}<button class="btn-secondary">Merkmal entfernen</button></form>{% endif %}</article>{% endfor %}
 {% if editable %}{% with check=none %}{% include 'quality/inspection_plan/sections/gauge_form.html' %}{% endwith %}{% endif %}

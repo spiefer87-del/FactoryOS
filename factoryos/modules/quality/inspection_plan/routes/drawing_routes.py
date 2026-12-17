@@ -7,7 +7,7 @@ from ..models import QualityInspectionSection, QualityInspectionDimensionSnippet
 
 from factoryos.modules.quality.inspection_plan.services.drawing_service import (
     upload_drawing,
-    upload_snippet,
+    upload_snippets,
     delete_snippet
 )
 
@@ -48,18 +48,27 @@ def quality_upload_snippet(section_id):
 
     section = QualityInspectionSection.query.get_or_404(section_id)
 
-    if section.version.status != "draft":
-        return redirect(request.referrer or url_for("inspection.quality_inspection_plan"))
+    from flask import abort
+    from .version_routes import render_editor
+    from factoryos.extensions import db
 
-    file = request.files.get("snippet")
-
-    upload_snippet(
-        section,
-        file,
-        request.form.get("description")
-    )
-
-    return redirect(request.referrer or url_for("inspection.quality_inspection_plan"))
+    if section.section_type != 'dimension':
+        abort(400)
+    uploads = [f for key in ('snippet', 'camera')
+               for f in request.files.getlist(key) if f and f.filename]
+    wants_json = request.accept_mimetypes.best == 'application/json'
+    try:
+        upload_snippets(section, uploads, request.form.get('description', '').strip())
+    except (ValueError, OSError) as exc:
+        db.session.rollback()
+        message = str(exc) if isinstance(exc, ValueError) else 'Bild konnte nicht gespeichert werden. Bitte Speicherplatz prüfen.'
+        if wants_json:
+            return jsonify(error=message), 422
+        return render_editor(section.version, {'snippet': message}, dict(request.form),
+                             'snippets-' + str(section.id), 422)
+    target = url_for('inspection.quality_version_edit', plan_id=section.version.plan_id,
+                     version_id=section.version.id, _anchor='section-' + str(section.id))
+    return jsonify(url=target) if wants_json else redirect(target, code=303)
 
 
 # --------------------------------------------------

@@ -17,6 +17,7 @@ class Gauge(db.Model):
     name = db.Column(db.String(200))
 
     gauge_type = db.Column(db.String(50))
+    plan_usage = db.Column(db.String(12))
 
     manufacturer = db.Column(db.String(100))
 

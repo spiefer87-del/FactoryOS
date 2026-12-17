@@ -85,6 +85,7 @@ def create_characteristic_with_marker(data):
         tolerance_minus=data.get("tolerance_minus"),
         tolerance_plus=data.get("tolerance_plus"),
         unit=data.get("unit"),
+        gauge_id=data.get("gauge_id"),
         pos_x=data.get("pos_x"),
         pos_y=data.get("pos_y"),
         sort_order=order

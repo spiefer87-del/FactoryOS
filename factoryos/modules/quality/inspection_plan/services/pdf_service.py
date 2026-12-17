@@ -85,7 +85,7 @@ def generate_inspection_plan_pdf(version_id):
                 markers=[dict(x=c.pos_x,y=c.pos_y,number=c.sort_order,rotation=c.rotation or 0) for c in section.characteristics if c.pos_x is not None and c.pos_y is not None]
                 body.extend([fit_image(render_qm_markers(str(path),markers,170,135)),Spacer(1,12)])
             elif section.drawing_path:body.append(paragraph('Hinterlegte Zeichnungsdatei fehlt.',styles['Normal']))
-            body.append(table([['Nr.','Prüfmerkmal','Soll','Tol. -','Tol. +','Einheit']]+[[c.sort_order,c.name,c.target_value,c.tolerance_minus,c.tolerance_plus,c.unit] for c in section.characteristics],[10,65,25,25,25,20],styles))
+            body.append(table([['Nr.','Prüfmerkmal','Soll','Tol. -','Tol. +','Einheit','Messmittel']]+[[c.sort_order,c.name,c.target_value,c.tolerance_minus,c.tolerance_plus,c.unit,c.instrument_label] for c in section.characteristics],[10,38,21,19,19,18,45],styles))
             for snippet in section.snippets:
                 path=media_path(snippet.image_path)
                 if path:body.extend([Spacer(1,12),fit_image(str(path)),paragraph(snippet.description or '',styles['Normal'])])

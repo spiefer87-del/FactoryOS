@@ -16,6 +16,14 @@
                 <option value="custom" {% if values.get('group_code')=='custom' %}selected{% endif %}>Individuell · eigene Messmittelart</option>
             </select>
         </label>
+        <label>Verwendung im Prüfplan
+            <select name="plan_usage">
+                <option value="">Automatisch nach Messmittelart</option>
+                <option value="dimension" {% if values.get('plan_usage')=='dimension' %}selected{% endif %}>Messmittel für Maßprüfung</option>
+                <option value="gauge" {% if values.get('plan_usage')=='gauge' %}selected{% endif %}>Lehre für Lehrenprüfung</option>
+            </select>
+            <small>Bei unklarer Art bitte zuordnen. Prüf- und Lehrstifte zählen automatisch als Lehren.</small>
+        </label>
         {% for key,(title,limit) in fields.items() if key != 'comment' %}
         <label>{{ title }}{% if key in ['name','gauge_no'] %} *{% endif %}
             <input name="{{ key }}" maxlength="{{ limit }}" value="{{ values.get(key) or '' }}"

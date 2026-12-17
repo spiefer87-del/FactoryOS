@@ -19,6 +19,12 @@ class QualityInspectionCharacteristic(db.Model):
     tolerance_minus = db.Column(db.String(50))
     tolerance_plus = db.Column(db.String(50))
     unit = db.Column(db.String(20))
+    gauge_id = db.Column(db.Integer, db.ForeignKey("gauge.id", ondelete="RESTRICT"))
+    gauge = db.relationship("Gauge")
+
+    @property
+    def instrument_label(self):
+        return f"{self.gauge.gauge_no} · {self.gauge.name}" if self.gauge else "–"
 
     pos_x = db.Column(db.Float)
     pos_y = db.Column(db.Float)

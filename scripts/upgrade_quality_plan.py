@@ -19,7 +19,15 @@ def run_upgrade(check_only=False):
     if inspector.has_table('qm_checks') and not set(QualityInspectionCheck.__table__.columns.keys()).issubset({c['name'] for c in inspector.get_columns('qm_checks')}):
         raise RuntimeError('Prüfmerkmal-Tabelle ist unvollständig.')
     if db.engine.dialect.name!='sqlite':raise RuntimeError('Dieser Installer ist für die bestehende SQLite-Installation vorgesehen.')
+    measure_columns = {c['name'] for c in inspector.get_columns('qm_characteristics')}
+    gauge_columns = {c['name'] for c in inspector.get_columns('gauge')}
     if check_only:print('Prüfplan: Strukturprüfung erfolgreich; keine Änderungen.');return
+    if 'plan_usage' not in gauge_columns:
+        db.session.execute(text('ALTER TABLE gauge ADD COLUMN plan_usage VARCHAR(12)'))
+    if 'gauge_id' not in measure_columns:
+        db.session.execute(text('ALTER TABLE qm_characteristics ADD COLUMN gauge_id INTEGER REFERENCES gauge(id) ON DELETE RESTRICT'))
+    from factoryos.modules.quality.inspection_plan.models import PlanEditLock
+    PlanEditLock.__table__.create(bind=db.session.connection(), checkfirst=True)
     if 'inspection_settings' not in columns:db.session.execute(text('ALTER TABLE qm_sections ADD COLUMN inspection_settings JSON'))
     db.session.commit()
     QualityInspectionCheck.__table__.create(bind=db.engine,checkfirst=True)

@@ -1,0 +1,16 @@
+{% macro instrument(group, devices, selected, error=none) %}
+<div class="qm-field" style="grid-column:1 / -1">
+    <label for="{{ group }}-gauge_id">Messmittel (optional)</label>
+    <select id="{{ group }}-gauge_id" name="gauge_id">
+        {% if selected and selected|string not in (devices|map(attribute='id')|map('string')|list) %}
+        <option selected value="invalid">Bitte neu auswählen oder Zuordnung entfernen</option>
+        {% endif %}
+        <option value="">Ohne Zuordnung</option>
+        {% for device in devices %}
+        <option value="{{ device.id }}" {% if selected|string == device.id|string %}selected{% endif %}>{{ device.gauge_no }} · {{ device.name }}</option>
+        {% endfor %}
+    </select>
+    {% if not devices %}<small>Keine einsetzbaren Messmittel. Verwendung und Kalibriertermin prüfen.</small>{% endif %}
+    {% if error %}<span class="qm-field-error">{{ error }}</span>{% endif %}
+</div>
+{% endmacro %}

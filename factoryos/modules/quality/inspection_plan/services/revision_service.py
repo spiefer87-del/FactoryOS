@@ -96,6 +96,7 @@ def copy_characteristics(old_section, new_section):
             tolerance_minus=c.tolerance_minus,
             tolerance_plus=c.tolerance_plus,
             unit=c.unit,
+            gauge_id=c.gauge_id,
             sort_order=c.sort_order,
             pos_x=c.pos_x,
             pos_y=c.pos_y,

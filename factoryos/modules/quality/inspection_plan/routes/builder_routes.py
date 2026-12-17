@@ -5,6 +5,7 @@ from ..models import QualityInspectionSection, QualityInspectionCheck, QualityIn
 from ..services.builder_service import save_settings, save_check, changed, text, numeric, PlanValidation
 from .version_routes import render_editor
 from . import bp
+from ..services.instruments import selection
 
 
 def back(section):
@@ -67,7 +68,13 @@ def quality_save_measurement(section_id):
     values={key:text(request.form,key,label,limit,errors,key != 'name') for key,label,limit in (
         ('name','Merkmal',200),('target_value','Sollwert',50),('tolerance_minus','Toleranz minus',50),('tolerance_plus','Toleranz plus',50),('unit','Einheit',20))}
     for key in ('tolerance_minus','tolerance_plus'):numeric(values[key],key,key,errors)
-    if errors:return render_editor(section.version,errors,dict(request.form),'measurement-'+str(char.id if char else 'new-'+str(section.id)),422)
+    try:
+        values['gauge_id'] = selection(request.form.get('gauge_id', char.gauge_id if char else None), 'dimension')
+    except ValueError as exc:
+        errors['gauge_id'] = str(exc)
+    if errors:
+        db.session.rollback()
+        return render_editor(section.version,errors,dict(request.form),'measurement-'+str(char.id if char else 'new-'+str(section.id)),422)
     if not char:
         char=QualityInspectionCharacteristic(section=section,sort_order=max([c.sort_order or 0 for c in section.characteristics]+[0])+1);db.session.add(char)
     for key,value in values.items():setattr(char,key,value)
@@ -77,19 +84,21 @@ def quality_save_measurement(section_id):
 @bp.route('/section/<int:section_id>/gauge',methods=['POST'])
 @login_required
 def quality_save_gauge(section_id):
-    from factoryos.modules.quality.gauges.models import Gauge
-    from factoryos.modules.quality.gauges.calibration_service import usable
     section=QualityInspectionSection.query.get_or_404(section_id)
     if section.section_type!='gauge':abort(400)
     check_id=request.form.get('gauge_check_id',type=int)
     check=QualityInspectionGaugeCheck.query.filter_by(id=check_id,section_id=section.id).first_or_404() if check_id else None
     errors={};name=text(request.form,'name','Merkmal',200,errors,True);method=text(request.form,'method','Methode / Annahmekriterium',200,errors,True)
-    gauge=Gauge.query.filter_by(id=request.form.get('gauge_id',type=int),status='active').first()
-    if not usable(gauge):errors['gauge_id']='Bitte ein aktives Messmittel mit gültigem Kalibriertermin auswählen.'
-    if errors:return render_editor(section.version,errors,dict(request.form),'gauge-'+str(check.id if check else 'new-'+str(section.id)),422)
+    try:
+        gauge_id = selection(request.form.get('gauge_id'), 'gauge')
+    except ValueError as exc:
+        errors['gauge_id'] = str(exc)
+    if errors:
+        db.session.rollback()
+        return render_editor(section.version,errors,dict(request.form),'gauge-'+str(check.id if check else 'new-'+str(section.id)),422)
     if not check:
         check=QualityInspectionGaugeCheck(section=section,sort_order=max([c.sort_order or 0 for c in section.gauge_checks]+[0])+1);db.session.add(check)
-    check.name=name;check.method=method;check.gauge_id=gauge.id
+    check.name=name;check.method=method;check.gauge_id=gauge_id
     changed(section.version,'SAVE_GAUGE',f'Lehrenmerkmal {name} gespeichert');db.session.commit();return back(section)
 
 

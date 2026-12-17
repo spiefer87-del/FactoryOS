@@ -141,6 +141,9 @@ with app.app_context():
                              gauge_id=g.id,name="Breite",method="Anlegen"))
         db.session.rollback()
         return response.status_code
+    assert admin.get(f"/quality/inspection-plans/{plan.id}/version/{v.id}/edit").status_code == 200
+    assert assign()==422 and assign("add_gauge_check")==422
+    save("/edit", **(values | {"internal_interval":"6", "name":"Sonderprüfstift", "plan_usage":"gauge"}))
     assert assign()==303 and not readiness_errors(v)
     assert "Prüfplan " in admin.get(link).text
     save(cal,inspection_scope="internal",calibration_date=day,result="failed")

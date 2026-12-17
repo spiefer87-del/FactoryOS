@@ -28,12 +28,5 @@ def quality_add_characteristic(section_id):
 
     section = QualityInspectionSection.query.get_or_404(section_id)
 
-    add_characteristic(section, request.form)
-
-    return redirect(
-        url_for(
-            "inspection.quality_version_edit",
-            plan_id=section.version.plan_id,
-            version_id=section.version.id
-        )
-    )
+    from .builder_routes import quality_save_measurement
+    return quality_save_measurement(section.id)

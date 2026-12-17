@@ -10,6 +10,8 @@
         {% if check %}<input type="hidden" name="characteristic_id" value="{{ check.id }}">{% endif %}
         <div class="qm-field-grid">
             {{ measurement_fields(group, check, form_data if form_id==group else none, errors if form_id==group else none) }}
+            {% from 'quality/inspection_plan/components/instrument.html' import instrument %}
+            {{ instrument(group, instruments, form_data.get('gauge_id') if form_id==group else (check.gauge_id if check else none), errors.get('gauge_id') if form_id==group else none) }}
         </div>
         <button class="btn-primary">Prüfmaß speichern</button>
     </form>

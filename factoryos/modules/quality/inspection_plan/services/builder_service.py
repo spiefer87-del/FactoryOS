@@ -8,7 +8,7 @@ from factoryos.extensions import db
 from ..definitions import STATUS_LABELS
 from ..models import QualityInspectionCheck
 from .change_log_service import log_change
-from factoryos.modules.quality.gauges.calibration_service import usable
+from .instruments import suitable
 
 
 class PlanValidation(ValueError):
@@ -96,6 +96,8 @@ def readiness_errors(version):
             for char in section.characteristics:
                 if not all(str(getattr(char,k) or '').strip() for k in ('target_value','tolerance_minus','tolerance_plus','unit')):
                     errors[f'characteristic-{char.id}']=f'{prefix}: Prüfmaß {char.sort_order} ist unvollständig.'
+                if char.gauge_id and not suitable(char.gauge, 'dimension'):
+                    errors[f'characteristic-{char.id}']=f'{prefix}: Messmittel für Prüfmaß {char.sort_order} prüfen oder abwählen.'
                 invalid={}
                 for key in ('tolerance_minus','tolerance_plus'):numeric(getattr(char,key) or '',key,key,invalid)
                 if invalid:errors[f'characteristic-{char.id}']=f'{prefix}: Prüfmaß {char.sort_order} hat ungültige Toleranzen.'
@@ -104,8 +106,8 @@ def readiness_errors(version):
             for check in section.gauge_checks:
                 if not check.name or not check.method or not check.gauge or check.gauge.status!='active':
                     errors[f'gauge-{check.id}']=f'{prefix}: Merkmal, Methode oder aktives Prüfmittel fehlt.'
-                elif not usable(check.gauge):
-                    errors[f'gauge-{check.id}']=f'{prefix}: Messmittel {check.gauge.gauge_no} hat keinen gültigen Kalibriertermin.'
+                elif not suitable(check.gauge, 'gauge'):
+                    errors[f'gauge-{check.id}']=f'{prefix}: {check.gauge.gauge_no} ist keine einsetzbare Lehre. Art und Kalibriertermin prüfen.'
         else:
             if not section.checks: errors[f'section-{section.id}']=f'{prefix}: Prüfmerkmale mit Annahmekriterien fehlen.'
             for check in section.checks:

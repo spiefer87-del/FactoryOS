@@ -9,9 +9,32 @@
 </div><div class="scroll-hint">Zeichnung seitlich verschieben und zoomen</div></div>
 {% elif editable %}<div class="qm-upload-box"><form method="post" enctype="multipart/form-data" action="{{ url_for('inspection.quality_upload_drawing',section_id=section.id) }}">{{ fields.security() }}<label>Zeichnung (PDF oder Bild)<input type="file" name="drawing" accept="application/pdf,image/jpeg,image/png,image/webp" required></label><button class="btn-primary">Zeichnung hochladen</button></form></div>
 {% else %}<p>Keine Zeichnung hinterlegt.</p>{% endif %}</div>
-<h3>Prüfmaße</h3><div class="qm-table-scroll"><table><thead><tr><th>Nr.</th><th>Merkmal</th><th>Soll</th><th>Tol. −</th><th>Tol. +</th><th>Einheit</th></tr></thead><tbody>
-{% for c in section.characteristics %}<tr class="characteristic-row" data-id="{{ c.id }}"><td class="char-number">{{ c.sort_order }}</td><td>{{ c.name or '' }}</td><td>{{ c.target_value or '' }}</td><td>{{ c.tolerance_minus or '' }}</td><td>{{ c.tolerance_plus or '' }}</td><td>{{ c.unit or '' }}</td></tr>{% endfor %}
+<h3>Prüfmaße</h3><div class="qm-table-scroll"><table><thead><tr><th>Nr.</th><th>Merkmal</th><th>Soll</th><th>Tol. −</th><th>Tol. +</th><th>Einheit</th><th>Messmittel</th></tr></thead><tbody>
+{% for c in section.characteristics %}<tr class="characteristic-row" data-id="{{ c.id }}"><td class="char-number">{{ c.sort_order }}</td><td>{{ c.name or '' }}</td><td>{{ c.target_value or '' }}</td><td>{{ c.tolerance_minus or '' }}</td><td>{{ c.tolerance_plus or '' }}</td><td>{{ c.unit or '' }}</td><td>{{ c.instrument_label }}{% if c.gauge_id and not suitable(c.gauge, 'dimension') %} <strong>Zuordnung oder Kalibrierung prüfen</strong>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
-{% for snippet in section.snippets %}<figure><img src="{{ url_for('static',filename=snippet.image_path) }}" alt="{{ snippet.description or 'Zeichnungsausschnitt' }}" style="max-width:100%"><figcaption>{{ snippet.description or '' }}</figcaption></figure>{% if editable %}<form method="post" action="{{ url_for('inspection.quality_delete_snippet',snippet_id=snippet.id) }}">{{ fields.security() }}<button class="btn-secondary">Ausschnitt entfernen</button></form>{% endif %}{% endfor %}
-{% if editable %}<details><summary>Zeichnung ersetzen oder Ausschnitt ergänzen</summary><p>Eine neue Zeichnung verändert den Koordinatenbezug: Vorhandene Marker anschließend prüfen.</p><form method="post" enctype="multipart/form-data" action="{{ url_for('inspection.quality_upload_drawing',section_id=section.id) }}">{{ fields.security() }}<label>Neue Zeichnung<input name="drawing" type="file" accept="application/pdf,image/*" required></label><button class="btn-secondary">Zeichnung ersetzen</button></form><form method="post" enctype="multipart/form-data" action="{{ url_for('inspection.quality_upload_snippet',section_id=section.id) }}">{{ fields.security() }}<label>Zeichnungsausschnitt<input type="file" name="snippet" accept="image/jpeg,image/png,image/webp" required></label><label>Beschreibung<input name="description" maxlength="300"></label><button class="btn-secondary">Ausschnitt hinzufügen</button></form></details>{% endif %}
+{% for snippet in section.snippets %}<figure><img src="{{ url_for('static',filename=snippet.image_path) }}" alt="{{ snippet.description or 'Zeichnungsausschnitt' }}" style="max-width:100%"><figcaption>{{ snippet.description or '' }}</figcaption></figure>{% if editable and can_access('inspection.quality_delete_snippet') %}<form method="post" onsubmit="return confirm('Diesen Ausschnitt aus dem Entwurf entfernen?')" action="{{ url_for('inspection.quality_delete_snippet',snippet_id=snippet.id) }}">{{ fields.security() }}<button class="btn-secondary">Ausschnitt entfernen</button></form>{% endif %}{% endfor %}
+{% if editable %}
+{% if section.drawing_path %}
+<details><summary>Zeichnung ersetzen</summary>
+<p>Vorhandene Marker anschließend prüfen.</p>
+<form method="post" enctype="multipart/form-data" action="{{ url_for('inspection.quality_upload_drawing',section_id=section.id) }}">
+{{ fields.security() }}<label>Neue Zeichnung<input name="drawing" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>
+<button class="btn-secondary">Zeichnung ersetzen</button></form></details>
+{% endif %}
+<details id="snippets-{{ section.id }}" {% if form_id=='snippets-' ~ section.id %}open{% endif %}>
+<summary>Zeichnungsausschnitt hinzufügen</summary>
+<form data-qm-snippets method="post" enctype="multipart/form-data" action="{{ url_for('inspection.quality_upload_snippet',section_id=section.id) }}">
+{{ fields.security() }}
+{% if section.drawing_path %}<button type="button" class="btn-secondary" data-from-drawing="{{ url_for('static',filename=section.drawing_path) }}">Aus vorhandener Zeichnung zuschneiden</button>{% endif %}
+<div class="qm-field-grid">
+<label>Foto aufnehmen<input type="file" name="camera" capture="environment" accept="image/jpeg,image/png,image/webp"></label>
+<label>Bilder auswählen<input type="file" name="snippet" accept="image/jpeg,image/png,image/webp" multiple></label>
+</div>
+<small>Bis zu fünf Bilder je Upload. JPEG, PNG oder WebP werden im Browser verkleinert. Für PDF zuerst die Zeichnung hochladen und daraus den Ausschnitt wählen.</small>
+<div role="status" aria-live="polite" data-status></div>
+<div data-previews class="qm-field-grid"></div>
+<label>Beschreibung für die Auswahl<input name="description" maxlength="300" value="{{ form_data.get('description','') if form_id=='snippets-' ~ section.id else '' }}"></label>
+<button class="btn-primary" type="submit">Ausschnitte speichern</button>
+</form></details>
+{% endif %}
 </div>

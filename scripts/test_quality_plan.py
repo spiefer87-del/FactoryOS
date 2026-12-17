@@ -23,9 +23,13 @@ with app.app_context():
     db.session.add(plan);db.session.flush()
     version=QualityInspectionPlanVersion(plan_id=plan.id,revision='1.0',status='draft')
     gauge=Gauge(gauge_no='QM-TEST',name='Grenzlehre',status='active',next_calibration=date.today()+timedelta(days=30))
-    db.session.add_all([version,gauge]);db.session.commit()
+    instrument=Gauge(gauge_no='M-100',name='Messschieber',status='active',next_calibration=date.today()+timedelta(days=30))
+    pin=Gauge(gauge_no='P-400',name='Prüfstift 1,6 mm',status='active',next_calibration=date.today()+timedelta(days=30))
+    db.session.add_all([version,gauge,instrument,pin]);db.session.commit()
     # Simulate the old schema and upgrade twice, preserving the existing plan.
     QualityInspectionCheck.__table__.drop(bind=db.engine)
+    PlanEditLock.__table__.drop(bind=db.engine)
+    db.session.execute(text('ALTER TABLE gauge DROP COLUMN plan_usage'))
     db.session.execute(text('ALTER TABLE qm_sections DROP COLUMN inspection_settings'));db.session.commit()
     run_upgrade(True);run_upgrade();run_upgrade()
     assert version.status=='draft' and version.revision=='1.0'
@@ -41,6 +45,30 @@ with app.app_context():
         assert response.status_code==expected,(path,response.status_code,response.get_data(as_text=True)[:1500])
         db.session.expire_all();return response
     assert client.post(url(),data={'add_section_type':'visual'}).status_code==400
+    from factoryos.modules.quality.inspection_plan.services.instruments import choices, usage
+    assert instrument in choices()['dimension'] and pin not in choices()['dimension']
+    assert pin in choices()['gauge'] and instrument not in choices()['gauge']
+    assert usage(Gauge(name='Höhenreißer')) == 'dimension'
+    assert usage(Gauge(name='Sondergerät')) is None
+    assert usage(Gauge(name='Sondergerät',plan_usage='gauge')) == 'gauge'
+    from factoryos.models.user import User
+    second=User(username='qs-zwei',password_hash='unused',active=True,role=user.role)
+    db.session.add(second);db.session.commit()
+    peer=app.test_client()
+    with peer.session_transaction() as session:session['_user_id']=str(second.id);session['_fresh']=True
+    readonly=peer.get(url()).get_data(as_text=True)
+    assert 'In Bearbeitung durch '+user.username in readonly and 'data-qm-lease' not in readonly
+    with peer.session_transaction() as session:peer_csrf=session['access_csrf']
+    lease=f'/quality/inspection-plans/{plan.id}/edit-lock'
+    assert peer.post(lease,data={'action':'release','access_csrf':peer_csrf}).status_code==409
+    assert peer.post(url(),data={'add_section_type':'visual','revision_token':revision_token(version),'access_csrf':peer_csrf}).status_code==409
+    db.session.rollback()
+    assert client.post(lease,data={'action':'renew','access_csrf':csrf}).status_code==204
+    assert client.post(lease,data={'action':'release','access_csrf':csrf}).status_code==303
+    assert 'data-qm-lease' in peer.get(url()).get_data(as_text=True)
+    PlanEditLock.query.filter_by(plan_id=plan.id).update({'expires':0});db.session.commit()
+    assert 'data-qm-lease' in client.get(url()).get_data(as_text=True)
+    assert peer.post(lease,data={'action':'renew','access_csrf':peer_csrf}).status_code==409
     post(url(),{'add_section_type':'not-a-module'},expected=422)
     for kind in MODULES:post(url(),{'add_section_type':kind})
     assert len(version.sections)==len(MODULES)
@@ -52,11 +80,22 @@ with app.app_context():
             # Number alone identifies the dimension, including in review and release.
             custom = dict(target_value='12',tolerance_minus='0,01',tolerance_plus='0',unit='µin')
             post(prefix+'/characteristic',dict(custom, tolerance_minus=''),expected=422)
-            post(prefix+'/characteristic',custom)
+            post(prefix+'/characteristic',dict(custom,gauge_id=pin.id),expected=422)
+            post(prefix+'/characteristic',dict(custom,gauge_id=instrument.id))
+            assert section.characteristics[0].gauge_id==instrument.id
+            image=BytesIO()
+            Image.new('RGBA',(100,80),(255,255,255,0)).save(image,format='PNG')
+            post(prefix+'/upload_snippet',{'snippet':[(BytesIO(image.getvalue()),'ok.png'),(BytesIO(b'bad'),'bad.png')]},expected=422)
+            assert not section.snippets
+            post(prefix+'/upload_snippet',{'snippet':(BytesIO(image.getvalue()),'ok.png')})
+            assert len(section.snippets)==1
+            with Image.open(Path(app.static_folder)/section.snippets[0].image_path) as saved:
+                assert saved.format=='JPEG' and saved.getpixel((0,0))==(255,255,255)
             point = section.characteristics[0]
             assert point.name == '' and point.unit == 'µin' and point.tolerance_minus == '0,01' and point.tolerance_plus == '0'
             post(prefix+'/characteristic',{'name':'Breite','target_value':'25,0','tolerance_minus':'0,1','tolerance_plus':'0,1','unit':'mm'})
         elif section.section_type=='gauge':
+            post(prefix+'/gauge',{'name':'Passung','method':'Probe','gauge_id':instrument.id},expected=422)
             post(prefix+'/gauge',{'name':'Passung','method':'Gutseite passt, Ausschussseite passt nicht','gauge_id':gauge.id})
         else:
             data={'name':'Merkmal '+section.section_type,'requirement':'Keine Abweichung gegenüber freigegebener Zeichnung <A> & Muster','method':'Vergleich mit Referenzmuster'}
@@ -80,7 +119,7 @@ with app.app_context():
     # Both marker saves return the new editable measurement without a page reload.
     for action, fields in (
         ('add_point', {}),
-        ('create_characteristic_with_marker', {'name':'Marker <Test>', 'target_value':'25', 'tolerance_minus':'0', 'tolerance_plus':'0,1', 'unit':'mm'}),
+        ('create_characteristic_with_marker', {'gauge_id':instrument.id,'name':'Marker <Test>', 'target_value':'25', 'tolerance_minus':'0', 'tolerance_plus':'0,1', 'unit':'mm'}),
     ):
         response=client.post('/quality/inspection-plans/'+action,
             json={'section_id':dimension.id,'pos_x':30,'pos_y':40,**fields},
@@ -95,6 +134,7 @@ with app.app_context():
         assert 'data-qm-add-measurement' not in editor
         assert 'data-qm-history' in marker['history']
         if fields:
+            assert 'M-100' in marker['instrument'] and 'P-400' not in editor
             assert 'Marker &lt;Test&gt;' in editor and 'Marker &lt;Test&gt;' in marker['history']
         else:
             assert (marker['name'], marker['unit'], marker['tolerance_minus'], marker['tolerance_plus']) == ('','mm','0,2','0,2')
@@ -143,6 +183,8 @@ with app.app_context():
     assert [len(s.checks) for s in new.sections]==counts and all(s.inspection_settings for s in new.sections)
     assert len(next(s for s in new.sections if s.section_type=='identification').images)==2
     assert next(s for s in new.sections if s.section_type=='dimension').image_width==600
+    copied=next(s for s in new.sections if s.section_type=='dimension')
+    assert copied.characteristics[0].gauge_id==instrument.id and len(copied.snippets)==1
     assert version.status=='closed'
     post(url(),{'workflow_action':'review'},expected=409);db.session.rollback()
     assert QualityInspectionChangeLog.query.filter_by(version_id=new.id,user_id=user.id).count()>0

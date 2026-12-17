@@ -10,6 +10,10 @@
             <input type="hidden" name="pos_y" id="posY">
             <input type="hidden" name="section_id" id="sectionID">
             {{ measurement_fields('qm-marker') }}
+            {% if instruments is defined %}
+            {% from 'quality/inspection_plan/components/instrument.html' import instrument %}
+            {{ instrument('qm-marker', instruments, none) }}
+            {% endif %}
             <div style="grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px">
                 <button type="submit" class="btn-primary">Speichern</button>
                 <button type="button" class="btn-secondary" onclick="document.getElementById('characteristicModal').style.display='none'">Abbrechen</button>

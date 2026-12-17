@@ -1,17 +1,23 @@
 /* All camera/gallery photos are compressed BEFORE any network request. */
 document.addEventListener('DOMContentLoaded',()=>{
- const form=document.getElementById('defect-editor');if(!form)return;
- const status=document.getElementById('defect-photo-status'),previews=document.getElementById('defect-photo-previews');
+ const catalog=document.getElementById('defect-editor');
+ if(catalog)setup(catalog,false);
+ document.querySelectorAll?.('[data-qm-snippets]').forEach(form=>setup(form,true));
+ function setup(form,snippet){
+ const status=snippet?form.querySelector('[data-status]'):document.getElementById('defect-photo-status');
+ const previews=snippet?form.querySelector('[data-previews]'):document.getElementById('defect-photo-previews');
+ const drawing=snippet&&form.querySelector('[data-from-drawing]');
  const submit=form.querySelector('[type=submit]'),inputs=[...form.querySelectorAll('input[type=file]')];
  const saved=Number(form.dataset.savedPhotos)||0,queue=[];
  let processing=Promise.resolve(),busy=0,saving=false;
- const controls=()=>{submit.disabled=busy>0||saving;inputs.forEach(i=>i.disabled=saving);};
+ const controls=()=>{submit.disabled=busy>0||saving||(snippet&&!queue.length);if(drawing)drawing.disabled=busy>0||saving;inputs.forEach(i=>i.disabled=saving);};
  const say=text=>{status.textContent=text;};
  const render=()=>{previews.replaceChildren();queue.forEach(item=>{
   const card=document.createElement('div'),img=document.createElement('img'),button=document.createElement('button'),label=document.createElement('p'),edit=document.createElement('button');
-  img.src=item.url;img.alt='Neu ausgewähltes Fehlerfoto';
+  img.src=item.url;img.alt=snippet?'Neuer Zeichnungsausschnitt':'Neu ausgewähltes Fehlerfoto';
+  if(snippet)img.style.cssText='max-width:100%;max-height:240px;display:block';
   label.textContent=Math.ceil(item.blob.size/1000)+' KB – noch nicht gespeichert';
-  button.type='button';button.textContent='Foto entfernen';button.disabled=saving||busy>0;
+  button.type='button';button.textContent=snippet?'Auswahl entfernen':'Foto entfernen';button.disabled=saving||busy>0;
   button.addEventListener('click',()=>{URL.revokeObjectURL(item.url);queue.splice(queue.indexOf(item),1);render();say('Foto aus der Auswahl entfernt.');});
   edit.type='button';edit.textContent='Zuschneiden / Zoomen';edit.disabled=saving||busy>0;
   edit.addEventListener('click',async()=>{
@@ -30,7 +36,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    await new Promise((resolve,reject)=>{photo.onload=resolve;photo.onerror=()=>reject(Error('Foto konnte nicht geöffnet werden.'));photo.src=url;});
    dialog=document.createElement('dialog');dialog.className='defect-crop-dialog';
    dialog.style.cssText='box-sizing:border-box;width:min(94vw,620px);max-height:92dvh;overflow:auto;border:1px solid #cbd5e1;border-radius:16px;padding:20px;color:#0f172a;background:white';
-   const heading=document.createElement('h2');heading.textContent='Foto zuschneiden';
+   const heading=document.createElement('h2');heading.textContent=snippet?'Zeichnungsausschnitt wählen':'Foto zuschneiden';
    const help=document.createElement('p');help.textContent='Format wählen, hineinzoomen und den Ausschnitt mit den Reglern verschieben. Erst „Übernehmen“ ändert das ausgewählte Foto.';
    const canvas=document.createElement('canvas');canvas.style.cssText='display:block;width:100%;max-height:38vh;object-fit:contain;background:#e2e8f0';
    const format=document.createElement('select');
@@ -81,24 +87,53 @@ document.addEventListener('DOMContentLoaded',()=>{
    }
   }finally{image.src='';URL.revokeObjectURL(url);}
  }
+ controls();
+ if(drawing)drawing.addEventListener('click',async()=>{
+  if(saving||busy)return;
+  if(queue.length>=5){say('Bis zu fünf Ausschnitte gleichzeitig speichern.');return;}
+  busy++;controls();render();
+  try{
+   const response=await fetch(drawing.dataset.fromDrawing,{credentials:'same-origin'});
+   if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw Error('Zeichnung nicht erreichbar.');
+   const source=await response.blob(),cropped=await cropPhoto(source);
+   if(!cropped)return;
+   const blob=await compress(cropped);
+   queue.push({source,blob,url:URL.createObjectURL(blob)});
+   say('Ausschnitt übernommen. Bitte speichern.');
+  }catch(error){say(error.message);}
+  finally{busy--;controls();render();}
+ });
  inputs.forEach(input=>input.addEventListener('change',()=>{
   const files=[...input.files];input.value='';busy++;controls();say('Fotos werden auf dem Gerät verkleinert …');
   processing=processing.then(async()=>{
    for(const file of files){
     if(saved+queue.length>=5)throw Error('Maximal fünf Fotos pro Eintrag. Zuerst ein Foto entfernen.');
-    const blob=await compress(file);queue.push({blob,url:URL.createObjectURL(blob)});render();
+    const blob=await compress(file);queue.push({blob,source:snippet?file:null,url:URL.createObjectURL(blob)});render();
    }
    say(queue.length+' neue Fotos bereit. Zusammen '+Math.ceil(queue.reduce((n,item)=>n+item.blob.size,0)/1000)+' KB.');
   }).catch(error=>say(error.message)).finally(()=>{busy--;controls();render();});
  }));
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(busy||saving){say('Bitte warten, die Fotos werden noch verarbeitet.');return;}
+  if(snippet&&!queue.length){say('Bitte einen Ausschnitt auswählen.');return;}
   if(!form.reportValidity())return;
   saving=true;controls();render();say('Wird gespeichert …');
   try{
    const data=new FormData(form);data.delete('camera');data.delete('photo');
-   queue.forEach((item,i)=>data.append('photo',item.blob,'fehlerfoto-'+(i+1)+'.jpg'));
-   const response=await fetch(form.action||location.href,{method:'POST',body:data,credentials:'same-origin'});
+   if(snippet)data.delete('snippet');
+   queue.forEach((item,i)=>data.append(snippet?'snippet':'photo',item.blob,(snippet?'ausschnitt-':'fehlerfoto-')+(i+1)+'.jpg'));
+   const response=await fetch(form.action||location.href,{method:'POST',body:data,credentials:'same-origin',headers:snippet?{'Accept':'application/json'}:{}});
+   if(snippet){
+    if(response.status===409)throw Error('Bearbeitung gesperrt oder Prüfplan geändert. Bitte vor dem Neuladen die Eingaben sichern.');
+    if(response.redirected)throw Error('Sitzung abgelaufen. Bitte erneut anmelden.');
+    if(response.headers?.get('Content-Type')?.includes('application/json')){
+     const result=await response.json();
+     if(!response.ok||!result.url)throw Error(result.error||'Speichern fehlgeschlagen.');
+     history.replaceState(null,'',result.url);
+     location.reload();
+     return;
+    }
+   }
    if(response.redirected&&response.ok){location.assign(response.url);return;}
    if(response.status===413)throw Error('Der Webserver erlaubt diesen Upload noch nicht. Bitte weniger Fotos gleichzeitig speichern. Ihre Eingaben bleiben hier erhalten.');
    const html=await response.text(),doc=new DOMParser().parseFromString(html,'text/html');
@@ -106,4 +141,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   }catch(error){say(error.message||'Verbindung unterbrochen. Bitte erneut versuchen.');}
   finally{saving=false;controls();render();}
  });
+ }
 });

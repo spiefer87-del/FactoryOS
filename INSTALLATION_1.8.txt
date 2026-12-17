@@ -1,0 +1,26 @@
+FactoryOS 1.8 – Testfassung für 1.7.1
+Stand 17.12.2026 · Basis fa1326f87a698d0a9a436bcf8936faf4002a222a
+
+Das Paket enthält die vollständigen geänderten Dateien und den vorhandenen Installer. Es setzt eine bestehende FactoryOS-Installation voraus.
+
+1. Zunächst auf einer Testkopie prüfen. Vor der Übernahme den bisherigen Code und die Datenbank inklusive der Medien sichern. Die Ordner factoryos und scripts mit dem Projektverzeichnis zusammenführen. Keine Ordner löschen. Eigene Änderungen an den enthaltenen Dateien vorher vergleichen.
+2. In der Testkopie die FactoryOS-Python-Umgebung aktivieren und im Projektverzeichnis die folgenden Tests einzeln ausführen. Die Tests verwenden eigene Testdaten. Für die letzten beiden Tests wird Node.js benötigt.
+
+python scripts/test_quality_plan.py
+python scripts/test_quality_plan_concurrency.py
+python scripts/test_gauges.py
+node scripts/test_defect_photo_upload.cjs
+node scripts/test_qm_snippets.cjs
+
+3. Erst nach bestandenen Tests im Wartungsfenster die geprüften Dateien auf die Installation übernehmen und im FactoryOS-Verzeichnis ausführen.
+
+bash scripts/install_quality_plan.sh
+
+Der Installer ist für die bestehende SQLite-Installation mit factoryos.service vorgesehen. Er stoppt den Dienst, sichert die Datenbank unter /home/factoryos/backups und führt die Schemaerweiterung aus. Er startet den Dienst nach der Migration wieder. Bei einem Fehler den Dienst gestoppt lassen und die Fehlermeldung prüfen. Bei einem Rückbau Code und Datenbank aus demselben Sicherungsstand verwenden.
+
+Funktionsprüfung
+- Prüfplan mit zwei verschiedenen Benutzern öffnen. Die zweite Person sieht den Namen der ersten und kann nur lesen. Die Sperre endet über „Bearbeitung beenden“ oder nach drei Minuten ohne Rückmeldung.
+- Vorhandene Zeichnung zuschneiden, alternativ ein Foto auswählen, zoomen und speichern. Ausschnitt im PDF kontrollieren.
+- Prüfstifte erscheinen unter Lehrenprüfung, Messschieber unter Maßprüfung. Unklare Geräte lassen sich im Messmittelstamm unter „Verwendung im Prüfplan“ zuordnen.
+
+Die Python-Integrationstests und der Betrieb auf dem Raspberry Pi wurden vor der Übergabe nicht geprüft.

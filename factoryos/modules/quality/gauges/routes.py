@@ -162,7 +162,9 @@ def master_form(gauge):
             db.session.rollback()
             error = str(exc) if isinstance(exc, ValueError) else "Die Messmittelnummer ist bereits vergeben."
     from ..inspection_plan.models import QualityInspectionGaugeCheck as Check
-    linked = gauge is not None and Check.query.filter_by(gauge_id=gauge.id).first() is not None
+    from ..inspection_plan.models import QualityInspectionCharacteristic as Measure
+    linked = gauge is not None and any(model.query.filter_by(gauge_id=gauge.id).first()
+                                       for model in (Check, Measure))
     groups = {k: v for k,v in group_service.catalog().items()
               if v.active or (gauge and gauge.group_code == k)}
     types = dict.fromkeys([v.name for v in groups.values()] + list(EXTRA_TYPES))
@@ -180,7 +182,9 @@ def gauge_detail(gauge_id):
     gauge = Gauge.query.get_or_404(gauge_id)
     entries = GaugeCalibration.query.filter_by(gauge_id=gauge.id).order_by(
         GaugeCalibration.calibration_date.desc(), GaugeCalibration.id.desc()).all()
+    from ..inspection_plan.models import QualityInspectionCharacteristic as Measure
     checks = Check.query.filter_by(gauge_id=gauge.id).order_by(Check.id.desc()).all()
+    checks.extend(Measure.query.filter_by(gauge_id=gauge.id).order_by(Measure.id.desc()).all())
     return render_template("quality/gauges/detail.html", gauge=gauge, entries=entries, checks=checks,
         due=service.calibration_status(gauge), plan_states=STATUS_LABELS)
 

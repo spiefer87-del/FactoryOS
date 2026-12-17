@@ -5,6 +5,17 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.8",
+        "date": "17.12.2026",
+        "title": "Prüfpläne gemeinsam bearbeiten",
+        "summary": "Im Prüfplan seht ihr, wer gerade daran arbeitet. Andere können ihn währenddessen lesen.",
+        "changes": (
+            ("Zeichnungsausschnitte", "Bilder aufnehmen, zuschneiden und vor dem Speichern prüfen. Auch aus der vorhandenen Zeichnung könnt ihr einen Ausschnitt wählen."),
+            ("Prüfmittel", "Für Prüfmaße stehen Messmittel zur Auswahl, für Lehrenprüfungen nur Lehren. Unklare Geräte lassen sich in der Messmittelverwaltung zuordnen."),
+            ("Bearbeitung", "Mit „Bearbeitung beenden“ gebt ihr den Plan wieder frei. Nach drei Minuten ohne Rückmeldung läuft die Sperre ab."),
+        ),
+    },
+    {
         "version": "1.7.1",
         "date": "16.12.2026",
         "title": "Mehrere Empfänger für automatische Meldungen",

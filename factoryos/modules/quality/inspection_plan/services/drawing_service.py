@@ -103,45 +103,38 @@ def upload_drawing(section, file):
     db.session.commit()
 
 
-def upload_snippet(section, file, description):
+def upload_snippets(section, uploads, description):
+    from pathlib import Path
+    from factoryos.modules.article_defects.photos import prepare_photo
 
-    from flask import abort
-    from PIL import ImageOps, UnidentifiedImageError
-    if not file:abort(400,'Zeichnungsausschnitt: Bitte ein Bild auswählen.')
+    if not 1 <= len(uploads) <= 5:
+        raise ValueError('Bitte ein bis fünf Bilder auswählen.')
+    if len(description) > 300:
+        raise ValueError('Die Beschreibung darf höchstens 300 Zeichen enthalten.')
+    # Validate the entire batch before writing a file or committing any row.
+    photos = [prepare_photo(upload.stream) for upload in uploads]
+    folder = Path(current_app.static_folder) / 'qm_snippets'
+    folder.mkdir(parents=True, exist_ok=True)
+    order = max((item.sort_order or 0 for item in section.snippets), default=0)
+    created = []
     try:
-        photo=PILImage.open(file.stream)
-        if photo.format not in ('JPEG','PNG','WEBP') or photo.width*photo.height>24000000:
-            abort(400,'Zeichnungsausschnitt: JPEG/PNG/WebP bis 24 Megapixel verwenden.')
-        photo.load();photo=ImageOps.exif_transpose(photo).convert('RGB');photo.thumbnail((1800,1800))
-    except (UnidentifiedImageError,OSError,PILImage.DecompressionBombError):
-        abort(400,'Zeichnungsausschnitt konnte nicht gelesen werden.')
-    filename = str(uuid.uuid4())+'.png'
-
-    upload_folder = os.path.join(
-        current_app.static_folder,
-        "qm_snippets"
-    )
-
-    os.makedirs(upload_folder, exist_ok=True)
-
-    save_path = os.path.join(upload_folder, filename)
-
-    photo.save(save_path,'PNG')
-
-    snippet = QualityInspectionDimensionSnippet(
-        section_id=section.id,
-        image_path=f"qm_snippets/{filename}",
-        description=description,
-        sort_order=len(section.snippets) + 1
-    )
-
-    db.session.add(snippet)
-
-    section.version.is_dirty = True
-    log_change(section.version,"ADD_SNIPPET",f"Zeichnungsausschnitt in {section.title} ergänzt: {description or 'Ohne Beschreibung'}")
-    db.session.commit()
-
-    return snippet
+        for index, photo in enumerate(photos, 1):
+            target = folder / (uuid.uuid4().hex + '.jpg')
+            with target.open('xb') as stream:
+                created.append(target)
+                stream.write(photo)
+            db.session.add(QualityInspectionDimensionSnippet(
+                section_id=section.id, image_path='qm_snippets/' + target.name,
+                description=description, sort_order=order + index))
+        section.version.is_dirty = True
+        log_change(section.version, "ADD_SNIPPET",
+                   f"{len(photos)} Ausschnitt(e) in {section.title} ergänzt: {description or 'Ohne Beschreibung'}")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        for target in created:
+            target.unlink(missing_ok=True)
+        raise
 
 
 def delete_snippet(snippet):

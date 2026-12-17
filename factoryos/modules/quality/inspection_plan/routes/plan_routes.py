@@ -121,6 +121,8 @@ def quality_delete_plan(plan_id):
         flash("Freigegebene Prüfpläne können nicht gelöscht werden.", "danger")
         return redirect(url_for("inspection.quality_inspection_plan"))
 
+    from ..services.edit_lock import guard_deletion
+    guard_deletion(plan.id)
     db.session.delete(plan)
     db.session.commit()
 

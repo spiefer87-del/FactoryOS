@@ -19,7 +19,7 @@ FIELDS = {"gauge_no": ("Messmittelnummer", 50), "name": ("Bezeichnung", 200),
           "manufacturer": ("Hersteller", 100), "serial_no": ("Seriennummer", 100),
           "measuring_range": ("Messbereich", 100), "resolution": ("Auflösung", 100),
           "comment": ("Hinweise", 2000)}
-TRACKED = (*FIELDS, "group_code", "variant", "internal_interval", "external_interval",
+TRACKED = (*FIELDS, "plan_usage", "group_code", "variant", "internal_interval", "external_interval",
            "internal_last", "external_last", "internal_due", "external_due", "calibration_interval", "status", "last_calibration", "next_calibration")
 
 
@@ -116,6 +116,10 @@ def claim(gauge_id, revision):
 def master_values(data, gauge=None):
     values = {key: clean(data, key, label, limit, key in ("name", "gauge_no"))
               for key, (label, limit) in FIELDS.items()}
+    usage = data.get("plan_usage", gauge.plan_usage if gauge else None) or None
+    if usage not in (None, "dimension", "gauge"):
+        raise ValueError("Bitte die Verwendung im Prüfplan prüfen.")
+    values["plan_usage"] = usage
     number = values["gauge_no"].upper()
     if len(number) > 50:
         raise ValueError("Messmittelnummer zu lang.")
@@ -204,8 +208,8 @@ def edit_gauge(gauge, data):
     before = snapshot(gauge, TRACKED)
     values = master_values(data, gauge)
     if values["name"] != gauge.name:
-        from ..inspection_plan.models import QualityInspectionGaugeCheck as Check
-        if Check.query.filter_by(gauge_id=gauge.id).first():
+        from ..inspection_plan.models import QualityInspectionGaugeCheck as Check, QualityInspectionCharacteristic as Measure
+        if Check.query.filter_by(gauge_id=gauge.id).first() or Measure.query.filter_by(gauge_id=gauge.id).first():
             raise ValueError("Die Bezeichnung ist bereits in einem Prüfplan hinterlegt und bleibt unverändert.")
     update_schedule(gauge, values, data)
     for key, value in values.items():
