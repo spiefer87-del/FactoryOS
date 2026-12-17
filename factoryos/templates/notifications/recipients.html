@@ -26,23 +26,35 @@
         <input type="hidden" name="target" value="{{ target }}">
         <input type="hidden" name="revision" value="{{ rule.revision if rule else 0 }}">
         <h2>{{ choices[target] if target else 'Standard für alle' }}</h2>
-        {% if rule and rule.user_id and rule.user_id not in users %}<p class="nt-alert">Empfänger nicht mehr berechtigt. Bitte neu zuordnen.</p>{% endif %}
-        <label>Empfänger
-            <select name="user_id">
-                <option value="">{{ 'Standard verwenden' if target else 'Kein Standardempfänger' }}</option>
-                {% for uid,name in users.items() %}<option value="{{ uid }}" {{ 'selected' if rule and rule.user_id==uid }}>{{ name }}</option>{% endfor %}
-            </select>
-        </label>
-        <p>Eine Einzelzuordnung hat Vorrang. Fehlt die Berechtigung, greift der Standard. Ohne gültigen Empfänger erfolgt keine Zustellung.</p>
+        {% if invalid %}<p class="nt-alert">Nicht mehr berechtigte Konten werden beim Speichern aus dieser Liste entfernt.</p>{% endif %}
+        <fieldset id="nt-recipients">
+            <legend>Empfänger · Mehrfachauswahl</legend>
+            <input type="hidden" name="user_id" value="">
+            <input type="text" aria-label="Empfänger suchen" placeholder="Namen suchen …" hidden>
+            <div class="nt-members">
+            {% for uid,name in users.items() %}
+                <label class="nt-check">
+                    <input type="checkbox" name="user_id" value="{{ uid }}" {{ 'checked' if uid in selected }}>
+                    {{ name }}
+                </label>
+            {% else %}<p>Keine aktiven Personen mit Leserecht für diesen Bereich.</p>{% endfor %}
+            </div>
+            <p aria-live="polite" hidden></p>
+        </fieldset>
+        {% if target %}
+        <p>Die Auswahl ersetzt den Standard für dieses Gerät. Ohne berechtigte Auswahl gilt wieder der Standard.</p>
+        {% else %}
+        <p>Alle ausgewählten Personen erhalten die Meldungen für Geräte ohne eigene Empfänger. Leere Auswahl deaktiviert den Standard.</p>
+        {% endif %}
         <button class="btn-primary">Zuständigkeit speichern</button>
     </form>
 </section>
 <section class="nt-card"><h2>Aktuelle Zuordnungen</h2>
     <div class="nt-row nt-rule"><a class="nt-link" href="{{ url_for('.recipients',topic=topic) }}">Standard</a>
-        <strong>{{ users[rules[0].user_id] if default_valid else 'Nicht eingerichtet' }}</strong></div>
-    {% for key,item in rules.items() if key and item.user_id and key in choices %}
+        <strong>{{ names.get(0, ['Nicht eingerichtet'])|join(' · ') }}</strong></div>
+    {% for key,item in names.items() if key and key in choices %}
     <div class="nt-row nt-rule"><a class="nt-link" href="{{ url_for('.recipients',topic=topic,target=key) }}">{{ choices[key] }}</a>
-        <strong>{{ users.get(item.user_id,'Nicht mehr berechtigt') }}</strong></div>
+        <strong>{{ item|join(' · ') }}</strong></div>
     {% endfor %}
 </section>
 {% endblock %}

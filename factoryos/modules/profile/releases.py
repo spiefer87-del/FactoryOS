@@ -5,6 +5,16 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.7.1",
+        "date": "16.12.2026",
+        "title": "Mehrere Empfänger für automatische Meldungen",
+        "summary": "Unter Administration → Benachrichtigungen könnt ihr mehrere zuständige Personen auswählen.",
+        "changes": (
+            ("Zuständigkeiten", "Legt Empfänger für alle Messmittel oder Maschinen fest. Eine eigene Liste am Gerät ersetzt den jeweiligen Standard."),
+            ("Zustellung", "Jede Person hat ihren eigenen Lesestatus und entscheidet selbst über Telegram."),
+        ),
+    },
+    {
         "version": "1.7",
         "date": "16.12.2026",
         "title": "Postfach für Teams und Fertigungsaufträge",

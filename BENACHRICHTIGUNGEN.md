@@ -1,4 +1,4 @@
-# FactoryOS 1.7 · Postfach, Rundnachrichten und Fertigungsaufträge
+# FactoryOS 1.7.1 · Postfach und Zuständigkeiten
 
 **Glocke neben dem Profil** öffnet das persönliche Postfach. Der Zähler umfasst ungelesene interne Nachrichten und aktuelle automatische Meldungen. In der linken Navigation entfällt der Eintrag Benachrichtigungen.
 
@@ -6,7 +6,7 @@
 
 ## Installation auf dem Raspberry Pi
 
-Das Paket enthält auch die Änderungen aus 1.6.1. Es lässt sich direkt auf FactoryOS 1.6 oder 1.6.1 installieren. Die Anleitung gilt für SQLite mit dem Benutzer `factoryos` und dem Dienst `factoryos.service`. Das Archiv ist ein Patch und enthält auch das Installationsskript. Die Ordner `factoryos` und `scripts` mit den bestehenden Ordnern im Stamm des Projekts zusammenführen und die Anleitung daneben ablegen. Alle Dateien zusammen in den Hauptzweig übernehmen. Keine bestehenden Ordner löschen.
+Dieser Patch baut auf FactoryOS 1.7 auf. Die Anleitung gilt für SQLite mit dem Benutzer `factoryos` und dem Dienst `factoryos.service`. Das Archiv ist ein Patch und enthält auch das Installationsskript. Die Ordner `factoryos` und `scripts` mit den bestehenden Ordnern im Stamm des Projekts zusammenführen und die Anleitung daneben ablegen. Alle Dateien zusammen in den Hauptzweig übernehmen. Keine bestehenden Ordner löschen.
 
 In einem kurzen Wartungsfenster als Benutzer `factoryos` auf dem Pi ausführen. Nach dem Aktualisieren der Dateien zuerst das Installationsskript ausführen, bevor ihr die App wieder benutzt. Bei bereits lokal eingespielten Dateien entfällt der Git-Schritt.
 
@@ -16,7 +16,7 @@ git pull --ff-only origin main
 bash scripts/install_notifications.sh
 ```
 
-Bei Fehlern im Git-Schritt anhalten und den Stand prüfen. Das Skript prüft die Voraussetzungen, sichert die Datenbank unter `/home/factoryos/backups/benachrichtigungen_…/` und ergänzt fehlende Tabellen für interne Nachrichten, Verknüpfungen und Dateien sowie das Recht `notifications.manage`. Die vorhandenen Zuordnungen, Lesestände und Telegram-Verknüpfungen bleiben bestehen. Es richtet den systemd-Timer ein, startet die Anwendung neu und führt einen ersten Prüflauf aus. Für diese Systemaktionen verwendet es sudo. Am Schluss sollten beide Statuszeilen `active` anzeigen. Das Skript kann erneut ausgeführt werden.
+Bei Fehlern im Git-Schritt anhalten und den Stand prüfen. Das Skript prüft die Voraussetzungen, sichert die Datenbank unter `/home/factoryos/backups/benachrichtigungen_…/` und ergänzt die Tabelle für weitere Empfänger. Die vorhandenen Zuordnungen, Lesestände und Telegram-Verknüpfungen bleiben bestehen. Es richtet den systemd-Timer ein, startet die Anwendung neu und führt einen ersten Prüflauf aus. Für diese Systemaktionen verwendet es sudo. Am Schluss sollten beide Statuszeilen `active` anzeigen. Das Skript kann erneut ausgeführt werden.
 
 ## Interne Nachrichten
 
@@ -52,12 +52,12 @@ Die Systemadministration hat Zugriff. Für die Delegation unter **Administration
 
 ## Wen soll die App informieren?
 
-1. **Administration → Benachrichtigungen → Messmittel** öffnen.
-2. **Standard für alle** auswählen, eine Person bestimmen und **Zuständigkeit speichern**. Diese Person bekommt auch bereits überfällige Prüfungen. Ohne gültigen Standard werden nur einzeln zugeordnete Messmittel berücksichtigt.
-3. Für eine Ausnahme das betreffende Messmittel auswählen und eine andere Person speichern. **Standard verwenden** hebt die Ausnahme auf. Die Einzelzuordnung hat Vorrang. Verliert die Person das erforderliche Recht oder wird ihr Konto inaktiv, greift der gültige Standard.
-4. Bei Bedarf unter **Maschinenstörungen** unabhängig davon einen Standard oder einzelne Zuständigkeiten festlegen. Ohne Zuordnung bleibt dieser Bereich still.
+1. **Administration → Benachrichtigungen** öffnen und zwischen **Messmittel** und **Maschinenstörungen** wählen.
+2. Unter **Standard für alle** eine oder mehrere Personen anhaken und **Zuständigkeit speichern**. Diese Personen erhalten auch Meldungen zu bereits offenen Ereignissen. Leere Auswahl deaktiviert den Standard.
+3. Um einen anderen Personenkreis für ein einzelnes Gerät festzulegen, dieses auswählen und die gewünschten Personen anhaken. Diese Liste ersetzt den Standard. Wenn dort keine berechtigte Person übrig ist, greift der Standard. Zum Zurücksetzen alle Häkchen entfernen und speichern.
+4. Bei einer längeren Liste hilft die Namenssuche. Bereits gesetzte Häkchen bleiben beim Filtern gesetzt.
 
-Pro Ereignis gibt es einen Empfänger mit aktivem Konto und dem Leserecht für Qualität beziehungsweise Produktion. Die Auswahl der Telegram-Bereiche erteilt keine zusätzlichen Rechte.
+Jede berechtigte Person erhält eine eigene Meldung mit eigenem Lesestatus. Telegram richtet sich nach dem verknüpften Konto und der persönlichen Auswahl. Bestehende Einzelzuordnungen erscheinen als vorausgewählte Person.
 
 ## Was passiert bei einer Meldung?
 

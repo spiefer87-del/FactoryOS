@@ -12,7 +12,7 @@ from factoryos.modules.admin.roles.models import Role
 from factoryos.modules.production.models import TimeBooking
 from factoryos.modules.quality.gauges.calibration_service import schedule, today
 from factoryos.modules.quality.gauges.models import Gauge
-from .models import Channel, Notice, Recipient, Monitor, Message, MessageContext
+from .models import AdditionalRecipient, Channel, Notice, Recipient, Monitor, Message, MessageContext
 
 TOPICS = {"gauges": "Messmittel", "faults": "Maschinenstörungen"}
 PERMISSIONS = {"gauges": "quality.view", "faults": "production.view"}
@@ -75,35 +75,44 @@ def events(day, now, topics):
             yield "faults", booking.machine_id, key, "Maschinenstörung", f"{number} · Offene Störung · Buchung #{booking.id}"
 
 
+def assignments():
+    groups = {(topic, target): {uid} for topic, target, uid in
+              db.session.query(Recipient.topic, Recipient.target, Recipient.user_id)
+              .filter(Recipient.user_id.isnot(None))}
+    for extra in AdditionalRecipient.query:
+        key = (extra.topic, extra.target)
+        if key in groups:
+            groups[key].add(extra.user_id)
+    return groups
+
+
 def scan(day=None, *, heartbeat=True):
     now = datetime.utcnow()
     # Serialize scan, routing changes and pairing on SQLite. Never hold this lock during HTTP.
     db.session.execute(insert(Monitor).values(id=1).on_conflict_do_nothing())
     state = monitor()
-    rules = {(r.topic, r.target): r.user_id for r in Recipient.query.filter(
-        Recipient.user_id.isnot(None))}
+    rules = assignments()
     people = {u.id: u for u in users()} if rules else {}
+    for (topic, target), members in rules.items():
+        rules[topic, target] = {uid for uid in members if eligible(people.get(uid), topic)}
     channels = {c.user_id: c for c in Channel.query.all()}
     active = set()
     for topic, target, key, title, body in events(day or today(), now, {k[0] for k in rules}):
-        uid = rules.get((topic, target))
-        if not eligible(people.get(uid), topic):
-            uid = rules.get((topic, 0))
-        if not eligible(people.get(uid), topic):
-            continue
-        active.add((uid, key))
-        channel = channels.get(uid)
-        send = (channel and getattr(channel, topic) and channel.bot_id == state.bot_id
-                and state.telegram_status != "off")
-        row = dict(user_id=uid, topic=topic, target=target, event_key=key,
-                   title=title, body=body, delivery="pending" if send else "off")
-        # A reassigned or temporarily paused event returns to the inbox once.
-        stmt = insert(Notice).values(**row).on_conflict_do_update(
-            index_elements=["user_id","event_key"],
-            set_=dict(resolved_at=None, read_at=None, created_at=now, body=body,
-                      delivery=row["delivery"], retry_at=None, attempts=0),
-            where=Notice.resolved_at.isnot(None))
-        db.session.execute(stmt)
+        recipients = rules.get((topic, target)) or rules.get((topic, 0), ())
+        for uid in recipients:
+            active.add((uid, key))
+            channel = channels.get(uid)
+            send = (channel and getattr(channel, topic) and channel.bot_id == state.bot_id
+                    and state.telegram_status != "off")
+            row = dict(user_id=uid, topic=topic, target=target, event_key=key,
+                       title=title, body=body, delivery="pending" if send else "off")
+            # A reassigned or temporarily paused event returns to the inbox once.
+            stmt = insert(Notice).values(**row).on_conflict_do_update(
+                index_elements=["user_id","event_key"],
+                set_=dict(resolved_at=None, read_at=None, created_at=now, body=body,
+                          delivery=row["delivery"], retry_at=None, attempts=0),
+                where=Notice.resolved_at.isnot(None))
+            db.session.execute(stmt)
     for notice in Notice.query.filter_by(resolved_at=None).populate_existing():
         if (notice.user_id, notice.event_key) not in active:
             notice.resolved_at = now
@@ -114,10 +123,10 @@ def scan(day=None, *, heartbeat=True):
     db.session.commit()
 
 
-def set_recipient(topic, target, uid, revision):
+def set_recipients(topic, target, members, revision):
     from factoryos.core.services.change_log_service import log_change
-    if uid is not None and not eligible(db.session.get(User,uid), topic):
-        return False
+    ids = sorted(set(members))
+    uid = ids[0] if ids else None
     # Compare-and-swap prevents two open forms from silently replacing each other.
     if revision == 0:
         result = db.session.execute(insert(Recipient).values(
@@ -129,12 +138,19 @@ def set_recipient(topic, target, uid, revision):
     if result.rowcount != 1:
         db.session.rollback()
         return False
-    if uid and not eligible(db.session.get(User,uid), topic):
+    db.session.expire_all()
+    people = {u.id: u.username for u in users() if eligible(u, topic)}
+    if set(ids) - people.keys():
         db.session.rollback()
         return False
+    AdditionalRecipient.query.filter_by(topic=topic, target=target).delete()
+    if len(ids) > 1:
+        db.session.execute(insert(AdditionalRecipient), [
+            dict(topic=topic, target=target, user_id=member) for member in ids[1:]
+        ])
     if topic == "gauges" and target:
         gauge = db.session.get(Gauge, target)
         log_change("gauge", target, "update", {"description": "Benachrichtigungen · " +
-            (db.session.get(User,uid).username if uid else "Standard verwenden")}, "quality", gauge.gauge_no)
+            (", ".join(people[i] for i in ids) if ids else "Standard verwenden")}, "quality", gauge.gauge_no)
     scan(heartbeat=False)
     return True

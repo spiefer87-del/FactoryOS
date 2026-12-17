@@ -88,3 +88,9 @@
 .nt .nt-files a{padding:10px 12px;border:1px solid #d5deeb;background:#f6f8fc;border-radius:10px}
 .nt .nt-files small{margin-left:8px}
 .nt .nt-order-links{gap:8px;margin:12px 0}
+.nt #nt-recipients{min-width:0}
+.nt .nt-members{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:7px;max-height:270px;overflow:auto;padding:5px}
+.nt .nt-members .nt-check{padding:10px;margin:0;border:1px solid #d5deeb;border-radius:10px;cursor:pointer}
+.nt .nt-members .nt-check:has(:checked){background:var(--personal-soft,#eaf1ff);border-color:var(--link)}
+.nt .nt-members input{flex-shrink:0;accent-color:var(--link)}
+.nt .nt-rule strong{min-width:0;overflow-wrap:anywhere}

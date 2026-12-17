@@ -76,3 +76,29 @@
         input.reportValidity();
     });
 })();
+
+(() => {
+    const group = document.getElementById("nt-recipients");
+    if (!group) return;
+    const search = group.querySelector("input[type=text]");
+    const status = group.querySelector("p[aria-live]");
+    const labels = [...group.querySelectorAll("label")];
+    function refreshMembers() {
+        const term = search.value.trim().toLocaleLowerCase("de");
+        let matches = 0;
+        const names = [];
+        for (const label of labels) {
+            const name = label.textContent.trim();
+            label.hidden = !name.toLocaleLowerCase("de").includes(term);
+            if (!label.hidden) matches++;
+            if (label.querySelector("input").checked) names.push(name);
+        }
+        status.textContent = (term && !matches ? "Keine Treffer. " : "") +
+            (names.length ? names.length + " ausgewählt · " + names.join(", ") : "Niemand ausgewählt");
+    }
+    search.hidden = labels.length < 5;
+    status.hidden = !labels.length;
+    search.addEventListener("input", refreshMembers);
+    group.addEventListener("change", refreshMembers);
+    refreshMembers();
+})();

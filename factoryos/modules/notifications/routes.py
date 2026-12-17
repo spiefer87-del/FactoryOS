@@ -207,11 +207,6 @@ def compose():
                            order=order, error=error), 400 if error else 200
 
 
-def default_valid(topic):
-    rule = db.session.get(Recipient,(topic,0))
-    return rule and rule.user_id and service.eligible(db.session.get(User,rule.user_id),topic)
-
-
 @bp.route("/notifications/recipients", methods=["GET","POST"])
 @bp.route("/admin/notifications", methods=["GET","POST"])
 @login_required
@@ -230,20 +225,28 @@ def recipients():
     if target and target not in choices:
         abort(404)
     if request.method=="POST":
-        uid = source.get("user_id",type=int)
+        raw = source.getlist("user_id")
+        # A blank hidden value explicitly permits clearing the last checkbox.
+        ids = [value for value in raw if value != ""]
         revision = source.get("revision",type=int)
-        if ("target" not in source or "user_id" not in source or (source["user_id"] and (not uid or not 1<=uid<=2147483647))
+        if ("target" not in source or not raw or
+                any(not re.fullmatch(r"[1-9][0-9]{0,9}", value) or int(value)>2147483647 for value in ids)
                 or revision is None or not 0 <= revision <= 2147483647):
             abort(400)
-        if not service.set_recipient(topic,target,uid,revision):
+        if not service.set_recipients(topic, target, [int(value) for value in ids], revision):
             flash("Zuordnung nicht gespeichert. Bitte Berechtigung und aktuellen Stand prüfen.", "danger")
         else:
             flash("Zuständigkeit gespeichert.", "success")
         return redirect(url_for(".recipients",topic=topic,target=target),303)
     people = {u.id:u.username for u in service.users() if service.eligible(u,topic)}
     rules = {rule.target:rule for rule in Recipient.query.filter_by(topic=topic)}
+    groups = {key: members for (area,key), members in service.assignments().items() if area == topic}
+    selected = groups.get(target, set())
+    names = {key: [people.get(uid, "Nicht mehr berechtigt") for uid in sorted(members)]
+             for key, members in groups.items()}
     return render_template("notifications/recipients.html", topic=topic, target=target,
-        choices=choices, users=people, rules=rules, rule=rules.get(target), default_valid=default_valid(topic))
+        choices=choices, users=people, names=names, selected=selected, invalid=selected-people.keys(),
+        rule=rules.get(target), default_valid=bool(groups.get(0,set()) & people.keys()))
 
 
 @bp.route("/notifications/telegram", methods=["GET","POST"])

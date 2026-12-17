@@ -11,6 +11,18 @@ class Recipient(db.Model):
     revision = db.Column(db.Integer, nullable=False, default=1)
 
 
+class AdditionalRecipient(db.Model):
+    """The first member stays in the existing rule for lossless 1.7 upgrades."""
+    __tablename__ = "notification_additional_recipient"
+    __table_args__ = (
+        db.ForeignKeyConstraint(["topic", "target"],
+                                ["notification_recipient.topic", "notification_recipient.target"]),
+    )
+    topic = db.Column(db.String(20), primary_key=True)
+    target = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+
+
 class Notice(db.Model):
     __tablename__ = "notification"
     __table_args__ = (
@@ -104,4 +116,4 @@ class MessageFile(db.Model):
     content = db.deferred(db.Column(db.LargeBinary, nullable=False))
 
 
-TABLES = (Recipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)
+TABLES = (Recipient, AdditionalRecipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)
