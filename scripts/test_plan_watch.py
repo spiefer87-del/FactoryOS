@@ -103,7 +103,10 @@ with app.app_context():
     post(a, lease, 204, action="renew")
     service.scan()
     assert not Notice.query.filter_by(topic="plan_available").count()
-    post(a, lease, action="release")
+    from flask import url_for
+    released = post(a, lease, action="release")
+    with app.test_request_context():
+        assert released.location == url_for("inspection.quality_inspection_plan")
     assert Notice.query.filter_by(topic="plan_available").count() == 2
     service.scan()
     service.scan()

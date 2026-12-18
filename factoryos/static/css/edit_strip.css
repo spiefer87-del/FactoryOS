@@ -1,0 +1,83 @@
+/* Separate from dashboard cards and module forms. */
+.content .fos-edit-strip {
+  display:flex;
+  flex-flow:row wrap;
+  align-items:center;
+  gap:4px 10px;
+  min-width:0;
+  margin:0 0 12px;
+  padding:4px 10px;
+  background:#f5f8fc;
+  border-left:3px solid #6087c5;
+  border-radius:4px;
+  color:#43536a;
+  font-size:13px;
+  line-height:1.4;
+}
+.content .fos-edit-strip.is-reading {background:#fff9ed;border-left-color:#bf8322}
+.fos-edit-strip .fos-edit-label {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:2px 6px;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.fos-edit-strip .fos-edit-label strong {font-weight:600}
+.content .fos-edit-strip form,
+.content .fos-edit-strip .fos-edit-info {
+  flex:0 1 auto;
+  width:auto;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+  background:none;
+  box-shadow:none;
+}
+.content .fos-edit-strip .fos-edit-info summary {
+  display:inline-grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  padding:0;
+  border:0;
+  background:none;
+  color:#295997;
+  font:700 14px/1 Georgia,serif;
+  cursor:pointer;
+  list-style:none;
+  vertical-align:middle;
+  border-radius:50%;
+  box-shadow:inset 0 0 0 3px #f5f8fc,inset 0 0 0 4px #7391b5;
+}
+.fos-edit-info summary::-webkit-details-marker {display:none}
+.content .fos-edit-strip .fos-edit-info summary::before,
+.content .fos-edit-strip .fos-edit-info summary::after {display:none}
+.content .fos-edit-strip .fos-edit-action {
+  display:inline-block;
+  max-width:100%;
+  width:auto;
+  min-height:30px;
+  height:auto;
+  padding:5px 9px;
+  margin:0;
+  background:white;
+  border:1px solid #d5deeb;
+  border-radius:6px;
+  color:#25497c;
+  box-shadow:none;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:600;
+  line-height:18px;
+  text-decoration:none;
+  cursor:pointer;
+  white-space:normal;
+}
+.content .fos-edit-strip .fos-edit-action:hover {background:#e8f0fc}
+.content .fos-edit-strip :focus-visible {outline:2px solid #2563eb;outline-offset:2px}
+@media (pointer:coarse) {
+  .content .fos-edit-strip .fos-edit-action {min-height:38px;padding-block:9px}
+}

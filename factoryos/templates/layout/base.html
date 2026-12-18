@@ -38,6 +38,9 @@ href="/static/css/qm_builder.css">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/notifications.css',v='171') }}">
 <script defer src="{{ url_for('static',filename='js/notifications.js',v='171') }}"></script>
 {% endif %}
+{% if request.record_lock or lock_holder %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/edit_strip.css', v='1.10.1') }}">
+{% endif %}
 </head>
 
 <body{% if ui_preferences_boot %} data-ui-density="{{ ui_preferences_boot.sections.appearance['values'].density }}" data-ui-accent="{{ ui_preferences_boot.sections.appearance['values'].accent }}"{% endif %}>

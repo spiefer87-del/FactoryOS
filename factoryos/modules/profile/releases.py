@@ -5,6 +5,15 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.10.1", "date": "18.12.2026",
+        "title": "Kompakte Bearbeitungsleiste",
+        "summary": "Die Bearbeitungsleiste benötigt weniger Platz. Mit „Bearbeitung beenden“ kommst du direkt zur Übersicht.",
+        "changes": (
+            ("Anzeige", "Der Name steht neben der Aktion. Über das Info-Symbol erfährst du, wann die Sperre abläuft."),
+            ("Navigation", "„Bearbeitung beenden“ gibt den Datensatz frei und öffnet die zugehörige Liste. Speichere deine Eingaben vorher."),
+        ),
+    },
+    {
         "version": "1.10", "date": "18.12.2026",
         "title": "Gemeinsam arbeiten ohne Überschreiben",
         "summary": "Beim Bearbeiten siehst du, wer den Datensatz gerade geöffnet hat.",

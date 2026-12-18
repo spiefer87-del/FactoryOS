@@ -64,6 +64,49 @@ register("calendar", "Produktionskalender", None, "production", "booking_calenda
 register("time_bookings", "Buchung", "booking_id", "production", "edit_booking_time edit_booking_end_time")
 register("time_bookings", "Buchung", "booking_id", "booking_review", "detail repair")
 WRITE.update(EDIT)
+
+# Each editor closes to a list. A client-supplied return URL must never decide
+# where a signed release goes, especially for shared scopes (orders/projects).
+OVERVIEWS = {
+    "articles.edit": "articles.list",
+    "tools.edit": "tools.list_tools",
+    "tools.spare_part": "tools.spare_parts_list",
+    "machines.edit": "machines.list_machines",
+    "customers.edit": "customers.overview",
+    "materials.edit": "materials.list_materials",
+    "orders.edit": "orders.overview",
+    "orders.complete": "orders.overview",
+    "production_deviations.confirm": "orders.overview",
+    "projects.detail": "projects.dashboard",
+    "sampling.edit": "sampling.overview",
+    "quality_gauges.gauge_edit": "quality_gauges.gauge_home",
+    "quality_gauges.gauge_calibration_new": "quality_gauges.gauge_home",
+    "quality_gauges.group_form": "quality_gauges.group_list",
+    "dimension_reports.detail": "dimension_reports.overview",
+    "setup_reports.detail": "setup_reports.overview",
+    "article_defects.edit": "article_defects.overview",
+    "tool_error.edit": "tool_error.list_errors",
+    "admin_users.edit_user": "admin_users.list_users",
+    "admin_roles.edit_role": "admin_roles.list_roles",
+    "admin_permissions.permission_matrix": "admin.dashboard",
+    "production.booking_calendar_setup": "production.booking_dashboard",
+    "production.edit_booking_time": "booking_review.journal",
+    "production.edit_booking_end_time": "booking_review.journal",
+    "booking_review.detail": "booking_review.journal",
+    "booking_review.repair": "booking_review.journal",
+}
+
+
+def overview_url(endpoint, args):
+    destination = OVERVIEWS[endpoint]
+    if not allowed(policy(destination, current_app.view_functions[destination])):
+        return url_for("core.home")
+    if destination == "setup_reports.overview":
+        return url_for(destination, tool_id=args["tool_id"])
+    return url_for(destination)
+
+
+
 # Show the owner on ordinary detail pages without acquiring a lease for reading.
 DETAIL = {name + ".detail": name + ".edit" for name in
           ("articles", "tools", "machines", "customers", "materials", "orders", "sampling",
@@ -236,6 +279,8 @@ def command():
     else:
         abort(400)
     db.session.commit()
+    if op == "end":
+        return redirect(overview_url(endpoint, args), 303)
     return redirect(url_for(endpoint, **args, record_view=1), 303)
 
 

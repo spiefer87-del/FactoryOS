@@ -58,7 +58,7 @@ def post(client, endpoint, expected=303, **values):
 import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from factoryos.core.record_locks import Lock, Watch, EDIT, WRITE, PARENTS
+from factoryos.core.record_locks import Lock, Watch, EDIT, WRITE, PARENTS, OVERVIEWS, overview_url
 
 
 def extract(response, name):
@@ -88,6 +88,15 @@ with app.app_context():
     db.session.add_all([*people, article, tool])
     db.session.commit()
     a, b, c = map(login, people)
+    assert set(OVERVIEWS) == set(EDIT)
+    with app.test_request_context():
+        g._login_user = people[0]
+        for editor, target in OVERVIEWS.items():
+            dest = overview_url(editor, {"tool_id": 42})
+            matched, params = app.url_map.bind("localhost").match(dest, method="GET")
+            assert matched == target and matched not in EDIT, (editor, dest)
+            assert params == ({"tool_id":42} if editor == "setup_reports.detail" else {})
+        reset_login()
     url = f"/masterdata/articles/edit/{article.id}"
     tool_url = f"/masterdata/tools/edit/{tool.id}"
     assert a.get(f"/masterdata/articles/{article.id}").status_code == 200 and not Lock.query.count()
@@ -136,7 +145,8 @@ with app.app_context():
     assert Notice.query.count() == 2 and Watch.query.count() == 0
     assert a.post(tool_url, data=dict(_lease=extract(other, "_lease"))).status_code == 409
     released = command(b, second, "end")
-    assert "Bearbeitung beendet" in b.get(released.location).text and not Lock.query.count()
+    assert released.location == "/masterdata/articles/list"
+    assert b.get(released.location).status_code == 200 and not Lock.query.count()
     assert a.post(url, data=data).status_code == 409
     assert a.post(url, data={}).status_code == 409
     # The same account in another browser must not share the lease.
@@ -176,7 +186,10 @@ with app.app_context():
         assert "Benachrichtigen, wenn frei" in b.get(path).text, ep
         values = dict(role_id=role.id, username=row.username, active="1") if ep == "admin_users.edit_user" else {}
         post(b, path, 409, **values)
-        command(a, owner_page, "end")
+        done = command(a, owner_page, "end")
+        with app.test_request_context():
+            assert done.location == url_for(OVERVIEWS[ep]), (ep, done.location)
+        assert a.get(done.location).status_code == 200, ep
     assert not Lock.query.count()
     db.session.remove()
 

@@ -10,28 +10,26 @@
 <nav class="qm-top-actions"><a class="btn-secondary" href="{{ url_for('inspection.quality_inspection_plan') }}">← Prüfpläne</a>
 {% if can_access('inspection.quality_export_pdf') %}<a class="btn-primary" href="{{ url_for('inspection.quality_export_pdf',version_id=version.id) }}">PDF Export</a>{% endif %}</nav>
 {% if lock_holder %}
-<div class="qm-notice" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <strong role="status" data-qm-owner>In Bearbeitung durch {{ lock_holder.username }}{% if owns_lock %} (du){% endif %}</strong>
+{% from 'layout/edit_status.html' import edit_status %}
+<div class="fos-edit-strip{% if not owns_lock %} is-reading{% endif %}" aria-label="Bearbeitungsstatus">
+    {{ edit_status(lock_holder.username, owns_lock, true, waiting, plan=true) }}
     {% if owns_lock %}
     <form method="post" data-qm-lease action="{{ url_for('inspection.quality_edit_lock',plan_id=version.plan_id) }}"
           onsubmit="return confirm('Bearbeitung beenden? Nicht gespeicherte Eingaben gehen verloren.')">
         <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
-        <button type="submit" class="btn-secondary" name="action" value="release">Bearbeitung beenden</button>
+        <button type="submit" class="fos-edit-action" name="action" value="release">Bearbeitung beenden</button>
     </form>
-    <small>Nach drei Minuten ohne Verbindung oder im Hintergrund läuft die Sperre ab.</small>
     {% else %}
-    <span>Nur Lesen.</span>
-    <a class="btn-secondary" href="{{ request.path }}">Erneut öffnen</a>
+    <a class="fos-edit-action" href="{{ request.path }}">Erneut öffnen</a>
     {% if can_watch %}
     <form method="post" action="{{ url_for('inspection.quality_plan_watch',plan_id=version.plan_id) }}" style="margin:0">
         <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
         {% if waiting %}
-        <button type="submit" class="btn-secondary" name="watch" value="off">Benachrichtigung abbestellen</button>
+        <button type="submit" class="fos-edit-action" name="watch" value="off">Benachrichtigung abbestellen</button>
         {% else %}
-        <button type="submit" class="btn-primary" name="watch" value="on">Benachrichtigen, wenn frei</button>
+        <button type="submit" class="fos-edit-action" name="watch" value="on">Benachrichtigen, wenn frei</button>
         {% endif %}
     </form>
-    {% if waiting %}<small role="status">Du erhältst einmalig eine Nachricht über die Glocke, sobald der Prüfplan frei ist.</small>{% endif %}
     {% endif %}
     {% endif %}
 </div>

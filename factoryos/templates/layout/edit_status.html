@@ -1,0 +1,13 @@
+{% macro edit_status(name, owner, busy, watching, plan=false) -%}
+  <div class="fos-edit-label">
+    <strong role="status" {% if plan %}data-qm-owner{% else %}id="record-status"{% endif %}>{% if busy %}In Bearbeitung durch {{ name }}{% if owner %} (du){% endif %}{% else %}Zur Bearbeitung verfügbar{% endif %}</strong>
+    {% if owner %}
+    <details class="fos-edit-info">
+      <summary aria-label="Informationen zur Bearbeitungssperre">i</summary>
+      <span>Nach drei Minuten ohne Verbindung oder im Hintergrund läuft die Sperre ab.</span>
+    </details>
+    {% else %}
+    <span>Nur Lesen.{% if watching %} Einmalige Benachrichtigung aktiviert.{% endif %}</span>
+    {% endif %}
+  </div>
+{%- endmacro %}
