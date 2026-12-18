@@ -121,6 +121,8 @@ def delete_characteristic(char_id):
         f"Merkmal '{char.name}' gelöscht"
     )
 
+    from .snippet_editor import unlink_marker
+    unlink_marker(char)
     db.session.delete(char)
 
     version.is_dirty = True

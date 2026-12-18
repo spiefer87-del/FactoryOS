@@ -13,6 +13,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from ..models import QualityInspectionPlanVersion, QualityInspectionSection
 from ..definitions import STATUS_LABELS
 from .marker_service import render_qm_markers
+from .snippet_editor import illustrated
 
 
 def paragraph(value,style):
@@ -88,7 +89,7 @@ def generate_inspection_plan_pdf(version_id):
             body.append(table([['Nr.','Prüfmerkmal','Soll','Tol. -','Tol. +','Einheit','Messmittel']]+[[c.sort_order,c.name,c.target_value,c.tolerance_minus,c.tolerance_plus,c.unit,c.instrument_label] for c in section.characteristics],[10,38,21,19,19,18,45],styles))
             for snippet in section.snippets:
                 path=media_path(snippet.image_path)
-                if path:body.extend([Spacer(1,12),fit_image(str(path)),paragraph(snippet.description or '',styles['Normal'])])
+                if path:body.extend([Spacer(1,12),fit_image(illustrated(path, snippet)),paragraph(snippet.description or '',styles['Normal'])])
         elif section.section_type=='gauge':
             body.append(table([['Nr.','Prüfmerkmal','Prüfmittel','Methode / Kriterium']]+[[c.sort_order,c.name,
                 f'{c.gauge.gauge_no} · {c.gauge.name}' if c.gauge else 'Nicht zugeordnet',c.method] for c in section.gauge_checks],[10,45,50,65],styles))

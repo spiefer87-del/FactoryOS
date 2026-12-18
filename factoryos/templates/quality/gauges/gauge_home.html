@@ -44,18 +44,20 @@
     <div class="fos-table-wrapper">
         <div class="fos-table-container">
             <table class="fos-table" id="gauge-list">
-                <thead><tr><th>Messmittel-Nr.</th><th>Bezeichnung</th><th>Prüftermine</th><th>Gesamtstatus</th><th>Gruppe</th><th>Ausführung</th>
+                <thead><tr><th>Messmittel-Nr.</th><th>Bezeichnung</th><th>Interne Prüfung</th><th>Externe Prüfung</th><th>Gesamtstatus</th><th>Gruppe</th><th>Ausführung</th>
                     {% if can_edit %}<th>Aktion</th>{% endif %}<th>Standort</th><th>Art</th><th>Seriennummer</th><th>Hersteller</th></tr></thead>
                 <tbody>
                 {% for g in gauges %}
                     <tr>
                         <td><a class="table-main-link" href="{{ url_for('.gauge_detail',gauge_id=g.id) }}">{{ g.gauge_no or 'Nr. fehlt' }}</a></td>
-                        <td>{{ g.name or '–' }}</td>
-                        <td class="mg-due">
-                        {% for item in schedule(g) %}
-                            <div class="mg-{{ date_status(item.due) }}">{{ item.label }} · {{ 'Nicht bestanden' if item.failed else display_date(item.due) if item.due else 'Offen' }}</div>
-                        {% else %}Altbestand · {{ display_date(g.next_calibration) }}{% endfor %}
+                        <td>{{ g.name or '–' }}{% if not schedule(g) %}<div>Altbestand · {{ display_date(g.next_calibration) }}</div>{% endif %}</td>
+                        {% for key in ['internal','external'] %}
+                        {% set item=schedule(g)|selectattr('key','equalto',key)|first %}
+                        <td class="mg-due" data-due="{{ item.due.isoformat() if item and item.due else '' }}">
+                            {% if item %}<span class="mg-{{ date_status(item.due) }}">{{ display_date(item.due) if item.due else 'Offen' }}{% if item.failed %}<br>Nicht bestanden{% endif %}</span>
+                            {% else %}–{% endif %}
                         </td>
+                        {% endfor %}
                         <td>{{ badge(g,due[g.id]) }}</td>
                         <td class="mg-code">{{ 'Individuell' if g.group_code=='custom' else g.group_code or '–' }}</td>
                         <td class="mg-variant">{{ g.variant or '–' }}</td>

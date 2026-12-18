@@ -74,10 +74,10 @@ def copy_sections(old_version, new_version):
         db.session.add(new_section)
         db.session.flush()
 
-        copy_characteristics(section, new_section)
+        mapping = copy_characteristics(section, new_section)
         copy_gauge_checks(section, new_section)
         copy_images(section, new_section)
-        copy_snippets(section, new_section)
+        copy_snippets(section, new_section, mapping)
         from ..models import QualityInspectionCheck
         for check in section.checks:
             db.session.add(QualityInspectionCheck(section_id=new_section.id, **{
@@ -87,9 +87,10 @@ def copy_sections(old_version, new_version):
 
 def copy_characteristics(old_section, new_section):
 
+    copies = {}
     for c in old_section.characteristics:
 
-        db.session.add(QualityInspectionCharacteristic(
+        copies[c.id] = QualityInspectionCharacteristic(
             section_id=new_section.id,
             name=c.name,
             target_value=c.target_value,
@@ -101,7 +102,10 @@ def copy_characteristics(old_section, new_section):
             pos_x=c.pos_x,
             pos_y=c.pos_y,
             rotation=c.rotation
-        ))
+        )
+        db.session.add(copies[c.id])
+    db.session.flush()
+    return {key: obj.id for key, obj in copies.items()}
 
 
 def copy_gauge_checks(old_section, new_section):
@@ -128,13 +132,18 @@ def copy_images(old_section, new_section):
         ))
 
 
-def copy_snippets(old_section, new_section):
+def copy_snippets(old_section, new_section, mapping):
 
     for snip in old_section.snippets:
+        annotations = deepcopy(snip.annotations)
+        for shape in (annotations or {}).get("items", []):
+            if shape["kind"] == "marker":
+                shape["id"] = mapping[shape["id"]]
 
         db.session.add(QualityInspectionDimensionSnippet(   # ✅ FIX
             section_id=new_section.id,
             image_path=snip.image_path,
             description=snip.description,
+            annotations=annotations,
             sort_order=snip.sort_order   # optional aber sauber
         ))

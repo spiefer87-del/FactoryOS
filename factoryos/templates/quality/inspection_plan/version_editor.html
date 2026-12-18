@@ -1,5 +1,6 @@
 {% extends 'layout/base.html' %}
 {% block styles %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/qm_snippet.css',v='1.9') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/tool_error.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/quality_plan.css') }}">
 {% endblock %}
@@ -74,5 +75,5 @@
 </div>
 {% if editable %}<script src="{{ url_for('static',filename='js/defect_photo_upload.js',v='qm-1-8') }}"></script>{% endif %}
 {% if owns_lock %}<script src="{{ url_for('static',filename='js/qm_lease.js',v='qm-1-8-1') }}"></script>{% endif %}
-<script src="{{ url_for('static',filename='js/qm_builder.js',v='qm-1-8') }}"></script><script src="{{ url_for('static',filename='js/quality_visual_presets.js') }}"></script>
+<script src="{{ url_for('static',filename='js/qm_builder.js',v='qm-1-9') }}"></script><script src="{{ url_for('static',filename='js/qm_snippet.js',v='1.9') }}"></script><script src="{{ url_for('static',filename='js/quality_visual_presets.js') }}"></script>
 {% endblock %}

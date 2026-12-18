@@ -1,0 +1,44 @@
+<article class="qs-cut" id="cut-{{ snippet.id }}" data-state='{{ snippet.annotations|tojson }}'
+ data-url="{{ url_for('inspection.quality_edit_snippet',snippet_id=snippet.id) }}">
+ <h4>Zeichnungsausschnitt</h4>
+ <img src="{{ url_for('static',filename=snippet.image_path) }}" alt="{{ snippet.description or 'Zeichnungsausschnitt' }}" style="max-width:100%">
+ <canvas class="cut-view" hidden aria-label="Markierter Zeichnungsausschnitt"></canvas>
+ <p>{{ snippet.description or '' }}</p>
+ <div hidden data-numbers>{% for point in section.characteristics %}<span data-number="{{ point.sort_order }}" data-point="{{ point.id }}"></span>{% endfor %}</div>
+ {% if editable %}
+ <div class="cut-tools">
+ <button type="button" class="btn-secondary" data-edit disabled>Ausschnitt bearbeiten</button>
+ {% if can_access('inspection.quality_delete_snippet') %}<form method="post" onsubmit="return confirm('Diesen Ausschnitt aus dem Entwurf entfernen?')" action="{{ url_for('inspection.quality_delete_snippet',snippet_id=snippet.id) }}">{{ fields.security() }}<button class="btn-secondary">Ausschnitt entfernen</button></form>{% endif %}
+ </div>
+ <dialog class="cut-editor" aria-label="Zeichnungsausschnitt bearbeiten">
+ <div class="cut-tools"><strong>Zeichnungsausschnitt bearbeiten</strong>
+ <button type="button" class="btn-primary" data-save>Speichern</button>
+ <button type="button" data-close>Abbrechen</button></div>
+ <label>Beschreibung<input data-desc maxlength="300" value="{{ snippet.description or '' }}"></label>
+ <div class="cut-tools">
+ {% for key,label in [('select','Verschieben'),('marker','QM-Marker'),('circle','Kreis / Oval'),('arrow','Pfeil'),('crop','Zuschneiden')] %}
+ <button type="button" data-tool="{{ key }}">{{ label }}</button>{% endfor %}
+ <select aria-label="Farbe" data-color><option value="#c51928">Rot</option><option value="#1458cf">Blau</option><option value="#137849">Grün</option><option value="#111827">Schwarz</option></select>
+ <select aria-label="Prüfmaß" data-target hidden><option value="new">Neues Prüfmaß</option>
+ {% for point in section.characteristics %}<option value="{{ point.id }}">{{ point.display_label }}</option>{% endfor %}</select>
+ </div>
+ <div class="cut-tools">
+ <button type="button" data-rotate>Marker drehen ↻</button>
+ <button type="button" data-remove>Markierung löschen</button>
+ <button type="button" data-undo>Rückgängig</button>
+ <button type="button" data-reset>Ganzer Ausschnitt</button>
+ </div>
+ <small data-help role="status"></small>
+ <canvas class="cut-board" aria-label="Zeichenfläche"></canvas>
+ <small>Markierungen bleiben einzeln bearbeitbar. Beim Löschen einer Markierung bleibt das gespeicherte Prüfmaß erhalten.</small>
+ </dialog>
+ <dialog class="cut-fields" aria-label="Prüfmaß anlegen">
+ <h3>Prüfmaß anlegen</h3>
+ <form method="dialog">
+ {% from 'quality/inspection_plan/components/measurement_fields.html' import measurement_fields %}
+ {% from 'quality/inspection_plan/components/instrument.html' import instrument %}
+ <div class="qm-field-grid">{{ measurement_fields('cut-' ~ snippet.id) }}{{ instrument('cut-' ~ snippet.id,instruments,none) }}</div>
+ <div class="cut-tools"><button class="btn-primary" value="ok">Übernehmen</button><button value="cancel" formnovalidate>Abbrechen</button></div>
+ </form></dialog>
+ {% endif %}
+</article>

@@ -55,6 +55,7 @@ class QualityInspectionDimensionSnippet(db.Model):
 
     image_path = db.Column(db.String(300))
     description = db.Column(db.String(300))
+    annotations = db.Column(db.JSON)
 
     sort_order = db.Column(db.Integer, default=0)
 

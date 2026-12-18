@@ -5,6 +5,15 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.9", "date": "17.12.2026",
+        "title": "Zeichnungsausschnitte und Prüftermine",
+        "summary": "Die QS kann Ausschnitte nachbearbeiten und Prüftermine einzeln sortieren.",
+        "changes": (
+            ("Messmittel", "Interne und externe Prüftermine lassen sich getrennt nach Datum sortieren."),
+            ("Maßprüfung", "Die Einstellung für das Eingabefenster steht bei der Zeichnung. Ausschnitte lassen sich zuschneiden, beschriften und mit Prüfmaßen, Kreisen und Pfeilen im Prüfplan und PDF kennzeichnen."),
+        ),
+    },
+    {
         "version": "1.8.1",
         "date": "17.12.2026",
         "title": "Benachrichtigung für belegte Prüfpläne",

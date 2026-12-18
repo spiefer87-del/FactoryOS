@@ -1,0 +1,20 @@
+.qs-cut{border-top:1px solid #d5deea;margin:18px 0;padding-top:12px;overflow-wrap:anywhere}
+.qs-cut [hidden]{display:none!important}
+.qs-cut dialog{width:min(1120px,96vw);max-width:96vw;max-height:94dvh;padding:16px;border:0;border-radius:14px;color:#17233a;box-sizing:border-box;overflow:auto}
+.qs-cut dialog::backdrop{background:#0d192e99}
+.qs-cut dialog.cut-fields{width:min(580px,96vw)}
+.cut-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}
+.cut-tools strong{margin-right:auto}
+.cut-tools form{margin:0}
+.qs-cut .cut-tools :is(button,select){width:auto;max-width:100%;margin:0;min-height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.qs-cut .cut-tools button:not(.btn-primary){background:#f6f8fc;color:#21324a}
+.qs-cut .cut-tools button[aria-pressed=true]:not(.btn-primary){color:white;background:#2259c9;border-color:#2259c9}
+.cut-tools button:disabled{opacity:.48;cursor:default}
+.qs-cut .cut-board{display:block;touch-action:none;cursor:crosshair;margin:10px auto;max-width:100%;outline:1px solid #cad4e4;background:white}
+.qs-cut .cut-view{max-width:100%;max-height:600px}
+@media(max-width:600px){
+ .qs-cut dialog{padding:10px}
+ .qs-cut .cut-tools{gap:5px;margin:6px 0}
+ .qs-cut .cut-tools :is(button,select){min-height:36px;font-size:13px;padding:6px 8px}
+ .qs-cut .qm-field-grid{grid-template-columns:1fr}
+}

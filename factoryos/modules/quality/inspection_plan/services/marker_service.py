@@ -135,6 +135,8 @@ def delete_marker(char_id):
         f"Marker für Prüfmaß {char.display_label} gelöscht"
     )
 
+    from .snippet_editor import unlink_marker
+    unlink_marker(char)
     db.session.delete(char)
     db.session.flush()
 

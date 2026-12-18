@@ -102,34 +102,14 @@ document.addEventListener("DOMContentLoaded", function(){
     // AUTO MODAL STATUS LADEN
     // ======================================
 
-    const autoOpenCheckbox =
-        document.getElementById("autoOpenModal")
-
-    if(autoOpenCheckbox){
-
-        const saved =
-            localStorage.getItem(autoOpenKey)
-
-        if(saved !== null){
-
-            autoOpenCheckbox.checked =
-                saved === "true"
-        }
-    }
-
-    if(autoOpenCheckbox){
-
-        autoOpenCheckbox.addEventListener(
-            "change",
-            function(){
-
-                localStorage.setItem(
-                    autoOpenKey,
-                    autoOpenCheckbox.checked
-                )
-            }
-        )
-    }
+    const autoBoxes = document.querySelectorAll("#autoOpenModal, [data-auto-marker]");
+    autoBoxes.forEach(box => {
+        try { box.checked = localStorage.getItem(autoOpenKey) !== "false"; } catch {}
+        box.addEventListener("change", () => {
+            autoBoxes.forEach(other => other.checked = box.checked);
+            try { localStorage.setItem(autoOpenKey, box.checked); } catch {}
+        });
+    });
 
     let activeMarker = null
     let offsetX = 0
@@ -554,7 +534,7 @@ document.addEventListener("DOMContentLoaded", function(){
             )
 
             const autoOpen =
-                document.getElementById("autoOpenModal")
+                document.querySelector("#autoOpenModal, [data-auto-marker]")
 
             // ==========================================
             // POPUP MODUS

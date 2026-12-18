@@ -1,4 +1,5 @@
 <div class="qm-section">
+{% if editable %}<label style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><input style="width:auto" type="checkbox" data-auto-marker checked> Beim Setzen eines Zeichnungsmarkers das Eingabefenster öffnen</label>{% endif %}
 <div class="drawing-toolbar"><div class="zoom-controls"><button type="button" class="zoom-in">+</button><button type="button" class="zoom-out">−</button><button type="button" class="zoom-reset">Zoom zurücksetzen</button></div>
 {% if editable %}<button type="button" class="detect-features" data-section="{{ section.id }}">Bohrungen erkennen</button>{% endif %}
 {% if section.drawing_path and can_access('inspection.quality_export_section_drawing') %}<a href="{{ url_for('inspection.quality_export_section_drawing',section_id=section.id) }}">Zeichnung exportieren</a>{% endif %}</div>
@@ -12,7 +13,9 @@
 <h3>Prüfmaße</h3><div class="qm-table-scroll"><table><thead><tr><th>Nr.</th><th>Merkmal</th><th>Soll</th><th>Tol. −</th><th>Tol. +</th><th>Einheit</th><th>Messmittel</th></tr></thead><tbody>
 {% for c in section.characteristics %}<tr class="characteristic-row" data-id="{{ c.id }}"><td class="char-number">{{ c.sort_order }}</td><td>{{ c.name or '' }}</td><td>{{ c.target_value or '' }}</td><td>{{ c.tolerance_minus or '' }}</td><td>{{ c.tolerance_plus or '' }}</td><td>{{ c.unit or '' }}</td><td>{{ c.instrument_label }}{% if c.gauge_id and not suitable(c.gauge, 'dimension') %} <strong>Zuordnung oder Kalibrierung prüfen</strong>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
-{% for snippet in section.snippets %}<figure><img src="{{ url_for('static',filename=snippet.image_path) }}" alt="{{ snippet.description or 'Zeichnungsausschnitt' }}" style="max-width:100%"><figcaption>{{ snippet.description or '' }}</figcaption></figure>{% if editable and can_access('inspection.quality_delete_snippet') %}<form method="post" onsubmit="return confirm('Diesen Ausschnitt aus dem Entwurf entfernen?')" action="{{ url_for('inspection.quality_delete_snippet',snippet_id=snippet.id) }}">{{ fields.security() }}<button class="btn-secondary">Ausschnitt entfernen</button></form>{% endif %}{% endfor %}
+{% for snippet in section.snippets %}
+{% include 'quality/inspection_plan/sections/snippet.html' %}
+{% endfor %}
 {% if editable %}
 {% if section.drawing_path %}
 <details><summary>Zeichnung ersetzen</summary>

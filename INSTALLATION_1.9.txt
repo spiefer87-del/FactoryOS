@@ -1,0 +1,36 @@
+FactoryOS 1.9 – Zeichnungsausschnitte und Prüftermine
+17.12.2026 · Voraussetzung: FactoryOS 1.8.1
+
+Die ZIP enthält die vollständigen geänderten Dateien. Die Ordner factoryos und
+scripts mit der Struktur des GitHub-Repositories zusammenführen und unter main
+hochladen. Bestehende eigene Änderungen vorher abgleichen. Bisherigen Code
+und Medien sichern.
+
+Auf dem Raspberry Pi im Wartungsfenster als factoryos ausführen:
+
+cd /home/factoryos/FactoryOS && git pull --ff-only origin main && bash scripts/install_quality_plan.sh
+
+Der bestehende Installer prüft die Struktur, stoppt den Webdienst, sichert die
+SQLite-Datenbank, ergänzt die JSON-Spalte annotations in qm_dimension_snippets
+und startet den Dienst neu. Bestehende Prüfplaninhalte bleiben erhalten.
+Bei Fehlern die Ausgabe prüfen. Nicht mit einem alten Schema weiterarbeiten.
+
+sudo systemctl is-active factoryos.service factoryos-notifications.timer
+
+Es gibt jetzt zwei getrennte Datums-Spalten. Termine ohne Prüfart stehen
+weiterhin beim Messmittel als Altbestand. Fehlende Termine werden beim
+Sortieren hinter den vorhandenen Terminen angezeigt.
+
+Im Entwurf eines Prüfplans unter Maßprüfung einen Zeichnungsausschnitt
+öffnen und „Ausschnitt bearbeiten“ wählen. Marker lassen sich mit einem
+neuen oder vorhandenen Prüfmaß verbinden. Kreise und Pfeile lassen sich
+aufziehen, markieren, verschieben, umfärben und löschen. Die Marker lassen
+sich drehen. Die Aktion „Ganzer Ausschnitt“ setzt nur die Zuschnittgrenzen
+zurück. Das ursprüngliche Bild bleibt unverändert. Ausblenden durch
+Zuschnitt oder Entfernen einer Markierung löscht kein Prüfmaß. Prüfmaße
+sind weiterhin im Prüfmaßeditor verfügbar. Die PDF-Ausgabe enthält die
+gespeicherten Markierungen. Revisions- und Bearbeitungssperren gelten auch
+für Ausschnitte. Änderungen erscheinen im Änderungsprotokoll.
+
+Test in separater Datenbank:
+python scripts/test_snippet_editor.py

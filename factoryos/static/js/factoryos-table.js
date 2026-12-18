@@ -223,6 +223,12 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             allRows.sort((rowA, rowB) => {
+                const a = rowA.cells[sortColumnIndex]?.dataset.due;
+                const b = rowB.cells[sortColumnIndex]?.dataset.due;
+                if (a !== undefined && b !== undefined) {
+                    if (!a || !b) return Number(!a) - Number(!b);
+                    return (sortDirection === "asc" ? 1 : -1) * a.localeCompare(b);
+                }
 
                 const valueA = getCellText(
                     rowA,

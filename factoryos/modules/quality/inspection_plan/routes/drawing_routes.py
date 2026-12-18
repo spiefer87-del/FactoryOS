@@ -107,3 +107,18 @@ def detect_features(section_id):
     circles = detect_drawing_features(img_path)
 
     return jsonify(circles)
+
+
+@bp.post('/snippet/<int:snippet_id>/edit')
+@login_required
+def quality_edit_snippet(snippet_id):
+    from factoryos.extensions import db
+    from ..services.snippet_editor import update
+    snippet = QualityInspectionDimensionSnippet.query.get_or_404(snippet_id)
+    try:
+        update(snippet, request.get_json())
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify(error=str(exc)), 422
+    db.session.commit()
+    return jsonify(success=True)

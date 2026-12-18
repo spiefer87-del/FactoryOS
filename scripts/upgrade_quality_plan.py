@@ -22,6 +22,8 @@ def run_upgrade(check_only=False):
     measure_columns = {c['name'] for c in inspector.get_columns('qm_characteristics')}
     gauge_columns = {c['name'] for c in inspector.get_columns('gauge')}
     if check_only:print('Prüfplan: Strukturprüfung erfolgreich; keine Änderungen.');return
+    if 'annotations' not in {c['name'] for c in inspector.get_columns('qm_dimension_snippets')}:
+        db.session.execute(text('ALTER TABLE qm_dimension_snippets ADD COLUMN annotations JSON'))
     if 'plan_usage' not in gauge_columns:
         db.session.execute(text('ALTER TABLE gauge ADD COLUMN plan_usage VARCHAR(12)'))
     if 'gauge_id' not in measure_columns:
