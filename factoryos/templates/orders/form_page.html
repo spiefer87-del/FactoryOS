@@ -3,6 +3,7 @@
 {% block content %}<main class="orders-page order-form-page">
 <header class="orders-heading"><div><p>Produktion / Aufträge</p><h1>{{ 'Auftrag bearbeiten' if order else 'Neuer Fertigungsauftrag' }}</h1>{% if order %}<p>{{ order.order_no }}{% if order.is_project %} · Projektauftrag{% endif %}</p>{% endif %}</div><a class="btn-secondary" href="{{ url_for('orders.detail',order_id=order.id) if order else url_for('orders.overview') }}">Zurück</a></header>
 <form method="post" id="order-master-form">
+{% if request.record_lock %}<input type="hidden" name="_lease" value="{{ request.record_lock.nonce }}">{% endif %}
 <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
 <section class="order-form-card"><h2>Auftrag, Artikel und Werkzeug</h2><div class="order-form-grid">
 <label>Auftragsnummer *<input name="order_no" maxlength="50" required value="{{ values.order_no or '' }}" {% if order %}readonly{% endif %}></label>

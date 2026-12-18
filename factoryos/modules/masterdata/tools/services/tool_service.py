@@ -183,8 +183,10 @@ def update_tool(
         setattr(tool, key, value)
 
     rename_tool_folder(old_tool_no, tool.tool_no)
-    deleted_image_count=len({str(i.id) for i in tool.images}&{str(i) for i in delete_ids})
-    delete_tool_images_by_ids(delete_ids)
+    # Never accept an image id from a different (possibly locked) tool.
+    owned_ids = {str(i.id) for i in tool.images}.intersection(map(str, delete_ids or []))
+    deleted_image_count = len(owned_ids)
+    delete_tool_images_by_ids(owned_ids)
     saved_images=save_tool_images(tool, image_files)
     saved_documents=save_tool_documents(
         tool,

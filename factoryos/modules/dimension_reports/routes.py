@@ -167,6 +167,8 @@ def delete_report(report_id):
                                reading_count=sum(bool(v) for p in report.points for v in p.readings))
     if request.form.get("confirm_delete_report") != "yes":
         abort(400, "Bitte das Löschen des Maßberichts bestätigen.")
+    from factoryos.core.record_locks import protect_editor
+    protect_editor()
     report = claim_report(report_id, request.form)
     # A new report may reuse the ID of a deleted SQLite row.
     if request.form.get("created_at") != report.created_at.isoformat():

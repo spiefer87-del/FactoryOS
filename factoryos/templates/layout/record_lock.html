@@ -1,0 +1,26 @@
+{% set lease = request.record_lock %}
+<section id="record-banner" class="card" style="padding:12px 16px;margin-bottom:16px;border-left:4px solid {{ '#2563eb' if lease.owner else '#ca8a04' }};display:flex;align-items:center;flex-wrap:wrap;gap:12px">
+  <div style="flex:1 1 270px" role="status">
+    <strong id="record-status">{% if lease.busy %}In Bearbeitung durch {{ lease.username }}{% if lease.owner %} (du){% endif %}{% else %}Bearbeitung beendet{% endif %}</strong>
+    <div style="font-size:.875rem;margin-top:3px">
+    {% if lease.owner %}Nach drei Minuten ohne Verbindung oder im Hintergrund läuft die Sperre ab.
+    {% elif lease.watching %}Nur Lesen. Du erhältst einmalig eine Nachricht über die Glocke.
+    {% else %}Nur Lesen. Zum Bearbeiten erneut öffnen.{% endif %}
+    </div>
+  </div>
+  <a id="record-retry" class="btn-secondary" href="{{ lease.retry }}" {% if lease.owner %}style="display:none"{% endif %}>Erneut öffnen</a>
+  {% if lease.busy %}
+  <form method="post" id="record-actions" action="{{ url_for('notifications.record_lock') }}" style="margin:0">
+    <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+    <input type="hidden" name="ticket" value="{{ lease.token }}">
+    {% if lease.owner %}
+    <button class="btn-secondary" name="op" value="end">Bearbeitung beenden</button>
+    {% elif lease.watching %}
+    <button class="btn-secondary" name="op" value="cancel">Benachrichtigung abbestellen</button>
+    {% else %}
+    <button class="btn-secondary" name="op" value="watch">Benachrichtigen, wenn frei</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</section>
+<script defer src="{{ url_for('static', filename='js/record_lock.js',v='1.10') }}" data-nonce="{{ lease.nonce }}" data-project="{{ '1' if request.endpoint=='projects.detail' else '0' }}"></script>

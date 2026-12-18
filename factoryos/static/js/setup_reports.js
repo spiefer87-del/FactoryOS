@@ -70,7 +70,11 @@
   function changed(){dirty=true;}
   function setBusy(state){busy=state;host.setAttribute('aria-busy',String(state));host.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=state||!editable);}
   async function api(url,payload,form=false){
-    const response=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:form?{'X-Access-CSRF':csrf}:{'Content-Type':'application/json','X-Access-CSRF':csrf},body:form?payload:JSON.stringify(payload)});
+    const headers={'X-Access-CSRF':csrf};
+    const lease=document.querySelector('script[data-nonce][data-project]')?.dataset.nonce;
+    if(lease) headers['X-Record-Lease']=lease;
+    if(!form) headers['Content-Type']='application/json';
+    const response=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers,body:form?payload:JSON.stringify(payload)});
     if(!response.headers.get('content-type')?.includes('application/json'))throw new Error('Anmeldung, Berechtigung oder Formular prüfen. Eingaben bleiben hier erhalten; vor Neuladen sichern.');
     const result=await response.json();if(!response.ok){const error=new Error(result.error||'Vorgang fehlgeschlagen. Eingaben bleiben erhalten.');error.issues=result.errors||result.gaps||[];throw error;}return result;
   }

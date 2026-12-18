@@ -45,6 +45,8 @@ def detail(booking_id):
         if values['action'] not in permissions:abort(400)
         needed=permissions[values['action']]
         if not has_permission(current_user,needed):abort(403)
+        from factoryos.core.record_locks import protect_editor
+        protect_editor()
         if values['revision']!=revision(row):abort(409,'Buchungen geändert. Bitte neu laden.')
         try:
             start=parse_local_start(values['start'],values['fold_start']) if values['action']=='move' else None

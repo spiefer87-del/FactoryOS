@@ -2,6 +2,7 @@
 {% block content %}
 <div class="page-header"><h2>{{ 'Kunde bearbeiten' if customer else 'Kunde anlegen' }}</h2></div>
 <form method="post" class="form-card">
+    {% if request.record_lock %}<input type="hidden" name="_lease" value="{{ request.record_lock.nonce }}">{% endif %}
 <div class="form-grid">
 {% for key, label, limit in [('customer_no','Kundennummer',50),('name','Name / Firma',200),('contact','Ansprechpartner',150),('email','E-Mail',200),('phone','Telefon',80),('street','Straße / Hausnummer',200),('postal_code','Postleitzahl',30),('city','Ort',120),('country','Land',100)] %}
 <div class="form-group"><label for="{{ key }}">{{ label }}</label>

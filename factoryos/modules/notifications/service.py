@@ -32,6 +32,7 @@ def inbox(user):
     topics = [key for key in TOPICS if eligible(user, key)]
     if plan_watch.permitted(user):
         topics.append(plan_watch.TOPIC)
+    topics.append("record_available")
     return Notice.query.filter(Notice.user_id == user.id, Notice.topic.in_(topics))
 
 
@@ -123,6 +124,8 @@ def scan(day=None, *, heartbeat=True):
             if notice.delivery in ("pending", "retry", "sending"):
                 notice.delivery = "cancelled"
     plan_watch.notify_available()
+    from factoryos.core.record_locks import sweep
+    sweep()
     if heartbeat:
         state.last_scan = now
     db.session.commit()

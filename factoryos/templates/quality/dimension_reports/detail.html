@@ -3,7 +3,7 @@
     data-marker-base="{{ url_for('dimension_reports.marker', report_id=report.id, operation='add_point').rsplit('/', 1)[0] }}"{% endblock %}
 {% block report_content %}
 {% import 'quality/inspection_plan/components/fields.html' as fields with context %}
-{% set editable = can_access('dimension_reports.create') %}
+{% set editable = can_access('dimension_reports.create') and not request.record_readonly %}
 <nav class="qm-top-actions">
     <a class="btn-secondary" href="{{ url_for('dimension_reports.overview') }}">← Maßberichte</a>
     {% if can_access('dimension_reports.pdf') %}
@@ -112,5 +112,5 @@
     <a class="btn-danger" href="{{ url_for('dimension_reports.delete_report', report_id=report.id) }}">Maßbericht löschen</a>
 </div>
 {% endif %}
-<script src="{{ url_for('static', filename='js/qm_builder.js', v='20261215-units') }}"></script>
+<script src="{{ url_for('static', filename='js/qm_builder.js', v='1.10') }}"></script>
 {% endblock %}

@@ -12,6 +12,7 @@ Artikel-ID: <strong>{{ article.id }}</strong>
 <div class="form-card article-editor">
 
 <form method="POST">
+    {% if request.record_lock %}<input type="hidden" name="_lease" value="{{ request.record_lock.nonce }}">{% endif %}
 
     {% include "masterdata/articles/_form.html" %}
 

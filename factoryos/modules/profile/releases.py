@@ -5,6 +5,16 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.10", "date": "18.12.2026",
+        "title": "Gemeinsam arbeiten ohne Überschreiben",
+        "summary": "Beim Bearbeiten siehst du, wer den Datensatz gerade geöffnet hat.",
+        "changes": (
+            ("Bearbeitung", "Die Sperre gilt jetzt auch für Artikel, Werkzeuge, weitere Stammdaten, Aufträge, Projekte, Berichte und weitere Bearbeitungsformulare."),
+            ("Freigabe", "Mit „Bearbeitung beenden“ gibst du den Datensatz frei. Nach drei Minuten ohne Verlängerung läuft die Sperre ab."),
+            ("Glocke", "Wähle bei belegten Datensätzen „Benachrichtigen, wenn frei“. Die einmalige Nachricht kannst du vorher abbestellen."),
+        ),
+    },
+    {
         "version": "1.9", "date": "17.12.2026",
         "title": "Zeichnungsausschnitte und Prüftermine",
         "summary": "Die QS kann Ausschnitte nachbearbeiten und Prüftermine einzeln sortieren.",

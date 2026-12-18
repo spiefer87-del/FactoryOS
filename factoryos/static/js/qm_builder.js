@@ -3,6 +3,8 @@ async function qmFetch(url, options = {}) {
     const root = document.querySelector(".qm-plan");
     const headers = new Headers(options.headers || {});
     if (root) {
+        const lease = document.querySelector("script[data-nonce][data-project]")?.dataset.nonce;
+        if (lease && root.dataset.markerBase) headers.set("X-Record-Lease", lease);
         headers.set("X-Access-CSRF", root.dataset.csrf);
         headers.set("X-QM-Revision", root.dataset.revision);
     }

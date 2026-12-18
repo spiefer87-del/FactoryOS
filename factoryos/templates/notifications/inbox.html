@@ -34,7 +34,7 @@
 {% set unread = not item.outgoing and not item.read_at and not item.resolved_at %}
 <article class="nt-entry {{ 'nt-new' if unread }}">
     <div class="nt-row">
-        <small>{% if internal %}<strong>{{ 'An' if item.outgoing else 'Von' }} {{ item.peer }}{% if item.outgoing and item.recipients and item.recipients>1 %} + {{ item.recipients-1 }} weitere{% endif %}</strong>{% else %}{{ 'Prüfpläne' if item.kind=='plan_available' else topics[item.kind] }}{% endif %}
+        <small>{% if internal %}<strong>{{ 'An' if item.outgoing else 'Von' }} {{ item.peer }}{% if item.outgoing and item.recipients and item.recipients>1 %} + {{ item.recipients-1 }} weitere{% endif %}</strong>{% else %}{{ 'Prüfpläne' if item.kind=='plan_available' else 'Datensätze' if item.kind=='record_available' else topics[item.kind] }}{% endif %}
             · {{ activity_time(item.created_at) }}</small>
         {% if item.resolved_at %}<small>Beendet · {{ activity_time(item.resolved_at) }}</small>
         {% elif unread %}<strong class="nt-pill">Neu</strong>{% endif %}
@@ -54,7 +54,7 @@
         <input type="hidden" name="id" value="{{ item.id }}">
         <input type="hidden" name="kind" value="{{ item.kind }}">
         <input type="hidden" name="show" value="{{ mode }}">
-        <button class="btn-secondary" name="action" value="open">{{ 'Nachricht' if internal else 'Prüfplan' if item.kind=='plan_available' else 'Messmittel' if item.kind=='gauges' else 'Maschine' }} öffnen</button>
+        <button class="btn-secondary" name="action" value="open">{{ 'Nachricht' if internal else 'Prüfplan' if item.kind=='plan_available' else 'Datensatz' if item.kind=='record_available' else 'Messmittel' if item.kind=='gauges' else 'Maschine' }} öffnen</button>
         {% if not item.resolved_at %}
         <button class="nt-text" name="action" value="{{ 'unread' if item.read_at else 'read' }}">{{ 'Als ungelesen markieren' if item.read_at else 'Als gelesen markieren' }}</button>
         {% endif %}

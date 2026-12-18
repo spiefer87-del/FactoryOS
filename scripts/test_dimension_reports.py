@@ -491,6 +491,12 @@ with app.app_context():
     assert manager.post(delete_url, data=dict(data, confirm_delete_report="")).status_code == 400
     assert manager.post(delete_url, data=dict(data, revision_token="0")).status_code == 409
     assert DimensionResult.query.filter_by(report_id=disposable_id).count() == 2
+    # Even delete permission cannot override another editor's active lease.
+    assert manager.post(delete_url, data=data).status_code == 409
+    import re
+    ticket = re.search('name="ticket" value="([^"]+)"', admin.get(disposable).text).group(1)
+    assert admin.post("/notifications/record-lock", data=dict(
+        access_csrf=CSRF, op="end", ticket=ticket)).status_code == 303
     assert manager.post(delete_url, data=data).status_code == 303
     assert admin.get(disposable).status_code == 404
     assert db.session.get(DimensionReport, disposable_id) is None

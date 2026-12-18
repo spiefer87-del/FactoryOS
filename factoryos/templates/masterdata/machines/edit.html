@@ -9,6 +9,7 @@
 <div class="form-card">
 
     <form method="POST">
+    {% if request.record_lock %}<input type="hidden" name="_lease" value="{{ request.record_lock.nonce }}">{% endif %}
 
         {% include "masterdata/machines/_form.html" %}
 

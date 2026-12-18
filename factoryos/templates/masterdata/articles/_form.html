@@ -107,15 +107,14 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    if (typeof TomSelect !== "undefined") {
-        ["customer_id", "material_id", "masterbatch_id"].forEach(function(id) {
-            new TomSelect("#" + id, {
-                create: false, maxItems: 1, allowEmptyOption: true,
-                plugins: ["clear_button"],
-                placeholder: id === "customer_id" ? "Kundennummer oder Name suchen …" : "Rohstoff suchen …"
-            });
+    if (document.getElementById("tool-select").matches(":disabled") || typeof TomSelect === "undefined") return;
+    ["customer_id", "material_id", "masterbatch_id"].forEach(function(id) {
+        new TomSelect("#" + id, {
+            create: false, maxItems: 1, allowEmptyOption: true,
+            plugins: ["clear_button"],
+            placeholder: id === "customer_id" ? "Kundennummer oder Name suchen …" : "Rohstoff suchen …"
         });
-    }
+    });
 
     const originalTools = {{ article.tools|map(attribute='id')|list|tojson if article else '[]' }};
 
@@ -136,7 +135,7 @@ document.addEventListener("DOMContentLoaded", function() {
     // 🚨 Submit Check (zusätzliche Sicherheit)
     // =========================
 
-    document.querySelector("form").addEventListener("submit", function(e) {
+    document.getElementById("tool-select").form.addEventListener("submit", function(e) {
 
         const current = select.getValue(); // Array
 

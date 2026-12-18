@@ -5,6 +5,7 @@
 <h2>Rolle bearbeiten</h2>
 
 <form method="post">
+{% if request.record_lock %}<input type="hidden" name="_lease" value="{{ request.record_lock.nonce }}">{% endif %}
 <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
 
 <div class="form-group">

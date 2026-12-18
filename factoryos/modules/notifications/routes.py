@@ -20,6 +20,13 @@ from .models import Channel, Notice, Recipient, MessageContext, MessageFile
 bp = Blueprint("notifications", __name__)
 
 
+@bp.post("/notifications/record-lock")
+@login_required
+def record_lock():
+    from factoryos.core.record_locks import command
+    return command()
+
+
 @bp.app_context_processor
 def bell():
     return dict(notification_count=lambda: service.unread(current_user))
@@ -97,6 +104,12 @@ def read():
             db.session.commit()
             if internal:
                 return redirect(url_for(".message", mid=item_id), 303)
+            if item.topic == "record_available":
+                from factoryos.core.record_locks import notice_url
+                destination = notice_url(item)
+                if not destination:
+                    flash("Der Datensatz ist nicht mehr verfügbar oder die Berechtigung fehlt.", "warning")
+                return redirect(destination or url_for(".index"), 303)
             if item.topic == plan_watch.TOPIC:
                 from factoryos.modules.quality.inspection_plan.models import QualityInspectionPlanVersion as Version
                 latest = Version.query.filter_by(plan_id=item.target).order_by(Version.id.desc()).first()

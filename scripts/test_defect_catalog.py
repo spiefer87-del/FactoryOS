@@ -31,6 +31,20 @@ with app.app_context():
     section=QualityInspectionSection(plan_version_id=version.id,title='Testmodul',section_type='visual');db.session.add(section);db.session.flush()
     db.session.add(QualityInspectionCheck(section_id=section.id,name='Grat',requirement='Test',method='Sichtvergleich',sort_order=1));db.session.commit()
     counts=(Article.query.count(),Tool.query.count(),Order.query.count())
+    # The historical reset intentionally refuses references introduced in 1.8.
+    # Check that safeguard, then reproduce its original schema in memory only.
+    from factoryos.modules.notifications.models import PlanWatch
+    from factoryos.modules.quality.inspection_plan.models import PlanEditLock
+    if db.engine.url.database not in (None, ":memory:") or db.engine.dialect.name != "sqlite":
+        raise RuntimeError("Dieser Test benötigt eine leere SQLite-Speicherdatenbank.")
+    try:
+        run_reset()
+        raise AssertionError("Neue Prüfplanbezüge müssen den Alt-Reset stoppen.")
+    except RuntimeError as exc:
+        assert "Zusätzlicher Prüfplanbezug" in str(exc)
+    for model in (PlanWatch, PlanEditLock):
+        assert not model.query.count()
+        model.__table__.drop(db.engine)
     preview=run_reset();assert preview['qm_plans']==1 and QualityInspectionPlan.query.count()==1
     try:run_reset(None,True);assert False
     except ValueError:db.session.rollback()
@@ -49,6 +63,8 @@ with app.app_context():
     for removed in (plan,version,section):db.session.expunge(removed)
     new=QualityInspectionPlan(article_id=article.id,tool_id=tool.id);db.session.add(new);db.session.commit()
     run_reset(str(backup),True);assert QualityInspectionPlan.query.count()==1
+    for model in (PlanWatch, PlanEditLock):
+        model.__table__.create(db.engine)
     client=app.test_client()
     with client.session_transaction() as session:session['_user_id']=str(user.id);session['_fresh']=True
     page=client.get('/quality/defect-catalog/create?article_id='+str(article.id));assert page.status_code==200,page.get_data(as_text=True)[:500]

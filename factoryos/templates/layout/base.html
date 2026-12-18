@@ -53,6 +53,7 @@ href="/static/css/qm_builder.css">
 
     <main class="content{% if is_masterdata %} masterdata-theme{% endif %}">
 
+        {% if request.record_lock %}{% include 'layout/record_lock.html' %}{% endif %}
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
@@ -68,7 +69,9 @@ href="/static/css/qm_builder.css">
         {% endif %}
         {% endwith %}
 
+        {% if request.record_lock %}<fieldset id="record-content" style="border:0;padding:0;margin:0;min-width:0;width:100%" {% if request.record_readonly and request.endpoint != 'projects.detail' %}disabled{% endif %}>{% endif %}
         {% block content %}{% endblock %}
+        {% if request.record_lock %}</fieldset>{% endif %}
 
     </main>
 

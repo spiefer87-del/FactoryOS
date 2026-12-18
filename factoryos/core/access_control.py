@@ -18,6 +18,7 @@ READ = {
     "inspection": {"dashboard", "quality_inspection_plan", "tools_by_article"},
 }
 EXPLICIT = {
+    "notifications.record_lock": "LOGIN",
     "notifications.index":"LOGIN", "notifications.count":"LOGIN", "notifications.read":"LOGIN",
     "notifications.channel":"LOGIN", "notifications.compose":"LOGIN",
     "notifications.download":"LOGIN", "notifications.order_mail":"orders.view",
@@ -112,12 +113,13 @@ def allowed(spec, user=None):
     return has_permission(user, spec) if spec else True
 
 
-def can_manage_user(target):
-    if is_system_admin(current_user):
+def can_manage_user(target, actor=None):
+    actor = actor or current_user
+    if is_system_admin(actor):
         return True
     if target.role and ((target.role.name or "").strip().casefold() == "admin" or not target.role.active):
         return False
-    own = {p.name for p in current_user.role.permissions} if current_user.role else set()
+    own = {p.name for p in actor.role.permissions} if actor.role else set()
     return not target.role or {p.name for p in target.role.permissions}.issubset(own)
 
 

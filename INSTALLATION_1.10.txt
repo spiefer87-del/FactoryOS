@@ -1,0 +1,102 @@
+FactoryOS 1.10 – Datensätze gemeinsam bearbeiten
+18.12.2026 · Für FactoryOS 1.9 mit SQLite auf dem Raspberry Pi
+
+Installation
+============
+
+1. Eigene Änderungen mit dem Stand 1.9 vergleichen. Den bisherigen Code, die
+   Datenbank und die Medien sichern. Die ZIP enthält die geänderten Dateien
+   mit den Pfaden ab Projektwurzel. Sie enthält keine Produktionsdaten.
+2. ZIP entpacken und die Ordner factoryos und scripts mit dem Repository
+   zusammenführen. Geänderte Dateien gemeinsam in main übernehmen.
+   Keine bestehenden Ordner löschen. Mit dem Update warten, bis alle
+   offenen Eingaben gespeichert sind. Nach dem Update alte Tabs neu laden.
+3. Im Wartungsfenster als factoryos auf dem Raspberry Pi ausführen.
+
+cd /home/factoryos/FactoryOS && git pull --ff-only origin main && bash scripts/install_notifications.sh
+
+4. Nach erfolgreicher Installation beide Dienste prüfen.
+
+sudo systemctl is-active factoryos.service factoryos-notifications.timer
+
+Beide Ausgaben sollen „active“ lauten. Bei Fehlern vor der Freigabe prüfen.
+
+sudo journalctl -u factoryos.service -u factoryos-notifications.service -n 60 --no-pager
+
+Das vorhandene Installationsskript prüft die Struktur und erstellt ein
+SQLite-Backup unter /home/factoryos/backups. Es ergänzt über TABLES die
+Tabellen record_edit_lock und notification_record_watch, startet den
+Webdienst neu und richtet den vorhandenen Benachrichtigungstimer ein.
+Der Installer benötigt sudo für die Dienste. Keine manuellen SQL-Befehle,
+kein Zurücksetzen von Daten und kein zusätzlicher Telegram-Zugang nötig.
+Die Testdateien sind für isolierte Entwicklungsumgebungen bestimmt.
+
+Wenn die Installation abgebrochen wird, den Fehler vor dem Weiterarbeiten
+klären. Für die Rückkehr zum vorherigen Stand beim gleichen Datenbestand
+die vorherige Codeversion wiederherstellen und die Dienste neu starten.
+Die zwei neuen Tabellen werden von 1.9 ignoriert. Keine laufende Datenbank
+mit einer älteren Sicherung überschreiben.
+
+Bedienung
+=========
+
+Wer die Bearbeitungsseite zuerst öffnet, erhält die Sperre. Reine
+Übersichten und separate Leseansichten bleiben frei. Seiten mit direkter
+Bearbeitung wie der Maßbericht sind bereits Bearbeitungsseiten. Die
+Sperre betrifft den jeweiligen Datensatz. Zwei verschiedene Artikel
+können gleichzeitig bearbeitet werden.
+
+Wer die Sperre hält, sieht „Bearbeitung beenden“. Eingaben vorher speichern.
+Bei einer Rückkehr aus einem gespeicherten Einzel-Formular zur Übersicht
+oder Detailseite wird die Sperre freigegeben. Bei fortlaufender Bearbeitung
+bleibt sie bestehen. Auch beim Abmelden werden die neuen Sperren dieser
+Sitzung aufgehoben. Browser-Tabs derselben Anmeldung teilen sich die Sperre.
+Denselben Datensatz in dieser Sitzung nur in einem Tab bearbeiten.
+
+Im sichtbaren Tab verlängert der Browser die Sperre alle 45 Sekunden.
+Nach drei Minuten ohne Verlängerung wird sie ungültig, auch bei geschlossenem
+Tab oder unterbrochener Verbindung. Bei einer Warnung Eingaben sichern und
+neu öffnen. Eine Sperre ist keine automatische Zwischenspeicherung.
+
+Andere Bearbeiter sehen den Namen, „Erneut öffnen“ und „Benachrichtigen,
+wenn frei“. Eine Vormerkung lässt sich abbestellen. Bei Freigabe erhalten
+vorgemerkte Berechtigte einmalig eine Nachricht über die Glocke. Nach
+automatischem Ablauf prüft der Timer ungefähr jede Minute. Die Nachricht
+reserviert den Datensatz nicht. Beim Öffnen wird neu geprüft.
+
+Abgedeckte Bereiche
+===================
+
+• Artikel, Werkzeuge mit Ersatzteilen, Maschinenstammdaten, Kunden, Materialien
+• Aufträge, Auftragsabschluss und Abweichungsbestätigung, Musterungen, Projekte
+• Messmittel mit Kalibrierung, Prüfmittelgruppen, Maßberichte, Einstellberichte
+  im Entwurf, Artikelfehlerkatalog, Werkzeugfehlermeldungen
+• Korrektur von Buchungszeiten, Buchungsprüfung, Admin-Reparatur, Produktionskalender
+• Benutzer, Rollen, Berechtigungsmatrix
+
+Werkzeug und Ersatzteile teilen sich die Werkzeugsperre. Der Projektbereich
+und der zugehörige Auftrag teilen sich die Auftragssperre. Auch direkt
+gesendete Änderungen, Löschaktionen, zugehörige Dokumente, Bilder und
+ausgewählte indirekte Änderungen wie Artikel-Werkzeug-Zuordnungen werden
+serverseitig geprüft. Änderungen vorhandener Datensätze über die erfassten
+ORM-Importe werden bei fremder Sperre abgewiesen. Die Prüfplansperre arbeitet
+wie bisher.
+
+Bewusst ohne lange Bearbeitungssperre bleiben die laufende Maschinenbedienung
+einschließlich Stopp, Produktionsplanung, Lagerbewegungen sowie das Starten
+und Stoppen von Projektzeiten. Hier bleiben die jeweiligen Prüfungen direkt
+beim Buchen oder Speichern bestehen. Persönliche Einstellungen, Postfächer,
+neue Datensätze und die versionierten Benachrichtigungsregeln haben ebenfalls
+keine zusätzliche Dauersperre. Externe SQL-Änderungen und eigenständige
+Wartungsskripte laufen außerhalb der Websperre.
+
+Kurzer Abnahmetest
+==================
+
+Mit zwei berechtigten Konten in verschiedenen Browsern denselben Testartikel
+bearbeiten. Nur das erste Konto kann speichern. Im zweiten Konto die
+Benachrichtigung aktivieren. Im ersten „Bearbeitung beenden“ wählen. Im
+zweiten über die Glocke öffnen. Den Test bei einem Werkzeug wiederholen.
+Zum Prüfen des Ablaufs einen Testdatensatz öffnen, Tab schließen und nach
+gut drei Minuten erneut aufrufen. Für die Nachricht gegebenenfalls den
+nächsten Timerlauf abwarten.

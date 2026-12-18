@@ -124,4 +124,23 @@ class PlanWatch(db.Model):
     request_id = db.Column(db.String(32), nullable=False)
 
 
-TABLES = (PlanWatch, Recipient, AdditionalRecipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)
+class RecordLock(db.Model):
+    __tablename__ = "record_edit_lock"
+    kind = db.Column(db.String(48), primary_key=True)
+    target = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    session_key = db.Column(db.String(64), nullable=False)
+    nonce = db.Column(db.String(32), nullable=False)
+    expires = db.Column(db.Integer, nullable=False, index=True)
+
+
+class RecordWatch(db.Model):
+    __tablename__ = "notification_record_watch"
+    kind = db.Column(db.String(48), primary_key=True)
+    target = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, primary_key=True)
+    endpoint = db.Column(db.String(96), nullable=False)
+    args = db.Column(db.JSON, nullable=False)
+
+
+TABLES = (RecordLock, RecordWatch, PlanWatch, Recipient, AdditionalRecipient, Notice, Channel, Pairing, Monitor, Message, MessageContext, MessageFile)

@@ -43,6 +43,8 @@ def create_app():
     load_blueprints(app)
     from .core.access_control import install_access_control
     install_access_control(app)
+    from .core.record_locks import install_record_locks
+    install_record_locks(app)
 
     for rule in app.url_map.iter_rules():
         print(rule.endpoint, rule.rule)

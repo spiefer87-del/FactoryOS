@@ -8,7 +8,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // DOM
     // ==================================================
 
-    const form = document.querySelector("form");
+    const form = document.querySelector("form.form-container") || document.querySelector("form");
+    const lease = document.querySelector("script[data-nonce][data-project]")?.dataset.nonce;
+    const leaseHeaders = lease ? {"X-Record-Lease": lease} : {};
 
     const toolInput = document.getElementById("toolSearch");
     const hiddenToolId = document.getElementById("tool_id");
@@ -660,6 +662,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 method: "POST",
 
+                headers: leaseHeaders,
                 body: formData
 
             })
@@ -856,7 +859,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await fetch(
                 `/tool-errors/delete_temp_image/${imageId}`,
                 {
-                    method: "POST"
+                    method: "POST", headers: leaseHeaders
                 }
             );
     
@@ -909,6 +912,7 @@ document.addEventListener("DOMContentLoaded", () => {
             method: "POST",
 
             headers: {
+                ...leaseHeaders,
                 "Content-Type": "application/json"
             },
 

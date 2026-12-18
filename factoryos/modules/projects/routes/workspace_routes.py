@@ -147,7 +147,11 @@ def action(project_id):
     try:
         lock();op=request.form.get('op');management=op in ('member','task_add','archive','reopen','settings')
         if not permitted('manage' if management else 'work'):abort(403)
-        item=project(project_id,write=True,manage=management,allow_closed=op=='reopen');version(item,request.form.get('version'))
+        item=project(project_id,write=True,manage=management,allow_closed=op=='reopen')
+        if op not in ('time_start', 'time_stop'):
+            from factoryos.core.record_locks import guard
+            guard(('orders', item.id), True)
+        version(item,request.form.get('version'))
         data=request.form
         link_id=selected_link(item,data)
         if op=='member':

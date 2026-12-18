@@ -82,7 +82,7 @@ def create(tool_id):
 @permission_required("setup_reports.view")
 def detail(tool_id,report_id):
     report=get_report(tool_id,report_id)
-    is_editable=report.state=="draft" and has_permission(current_user,"setup_reports.edit")
+    is_editable=not getattr(request,"record_readonly",False) and report.state=="draft" and has_permission(current_user,"setup_reports.edit")
     from ..external_vision import public_status
     boot=dict(report_id=report.id,version=report.version,context=report.context,context_token=context_token(report,report.context),data=report.data,
         fields=FIELDS,profiles=PROFILES,steps=STEPS,units=UNITS,origins=ORIGINS,profile_defaults=profile_defaults(),
