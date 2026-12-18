@@ -189,6 +189,7 @@ def create():
 
         except Exception as e:
 
+            db.session.rollback()
             flash(
                 f"Fehlermeldung konnte nicht erstellt werden: {e}",
                 "danger"

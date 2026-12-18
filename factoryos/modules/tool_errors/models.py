@@ -104,3 +104,14 @@ class ToolErrorTitlePreset(db.Model):
     sort_order = db.Column(db.Integer, default=0)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ToolErrorNumber(db.Model):
+    """Permanent FM allocations, independent of deletions and revision IDs."""
+    __tablename__ = "tool_error_numbers"
+    year_code = db.Column(db.Integer, primary_key=True)
+    serial = db.Column(db.BigInteger, primary_key=True)
+    __table_args__ = (
+        db.CheckConstraint("year_code BETWEEN 0 AND 99"),
+        db.CheckConstraint("serial BETWEEN 1 AND 999999999999999"),
+    )

@@ -7,6 +7,7 @@ from factoryos.extensions import db
 from factoryos.modules.masterdata.shared.constants import TOOL_STATUSES
 from factoryos.modules.masterdata.tools.models import Tool
 from factoryos.modules.tool_errors.models import ToolError
+from .numbering import register_import
 from factoryos.modules.tool_errors.services.error_export_service import (
     EXPECTED_HEADERS,
 )
@@ -169,6 +170,7 @@ def import_errors_from_excel(file, user_id):
             }
 
             with db.session.begin_nested():
+                register_import(error_no)
                 error = ToolError.query.filter_by(
                     error_no=error_no,
                     revision=revision,

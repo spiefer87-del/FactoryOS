@@ -1,7 +1,4 @@
-from datetime import datetime
 from io import BytesIO
-
-from sqlalchemy import func
 
 from reportlab.platypus import (
     SimpleDocTemplate,
@@ -36,6 +33,7 @@ from .tool_error_storage_service import (
     save_tool_error_image,
 )
 from .workflow_service import ensure_editable
+from .numbering import allocate
 
 
 # =========================
@@ -43,28 +41,6 @@ from .workflow_service import ensure_editable
 # =========================
 
 def create_tool_error(form, user_id):
-
-    year = datetime.utcnow().year % 100
-
-    last = (
-        db.session.query(ToolError)
-        .filter(
-            func.strftime(
-                "%Y",
-                ToolError.created_at
-            ) == str(datetime.utcnow().year)
-        )
-        .order_by(ToolError.id.desc())
-        .first()
-    )
-
-    if last and last.error_no:
-        last_number = int(last.error_no.split("-")[1])
-        new_number = last_number + 1
-    else:
-        new_number = 1
-
-    error_no = f"FM{year:02d}-{new_number:03d}"
 
     tool_id_raw = form.get("tool_id")
 
@@ -91,11 +67,12 @@ def create_tool_error(form, user_id):
         new_data.keys()
     )
 
+    error_no, created_at = allocate()
     error = ToolError(
         **new_data,
         error_no=error_no,
         reported_by_id=user_id,
-        created_at=datetime.utcnow(),
+        created_at=created_at,
         workflow_status="draft",
         revision=1,
         is_current=True

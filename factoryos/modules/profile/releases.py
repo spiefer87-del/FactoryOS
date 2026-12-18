@@ -5,6 +5,15 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.10.2", "date": "18.12.2026",
+        "title": "Fehlermeldungen zum Jahreswechsel",
+        "summary": "Der jährliche Nummernkreis wechselt um Mitternacht deutscher Zeit. Die erste freie Nummer im neuen Jahr ist zum Beispiel FM27-001.",
+        "changes": (
+            ("Nummernvergabe", "Gleichzeitig angelegte Meldungen erhalten unterschiedliche Nummern. Vergebene Nummern bleiben nach dem Löschen gesperrt."),
+            ("Revisionen und Import", "Revisionen behalten die ursprüngliche FM-Nummer. Beim Excel-Import zählt das Jahr in der Nummer. Frühere Jahrgänge verändern den aktuellen Zähler nicht."),
+        ),
+    },
+    {
         "version": "1.10.1", "date": "18.12.2026",
         "title": "Kompakte Bearbeitungsleiste",
         "summary": "Die Bearbeitungsleiste benötigt weniger Platz. Mit „Bearbeitung beenden“ kommst du direkt zur Übersicht.",
