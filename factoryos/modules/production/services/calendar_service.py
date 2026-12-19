@@ -96,7 +96,7 @@ def update_calendar_settings(settings, form):
     return settings
 
 
-def create_calendar_exception(form, user_id=None):
+def _calendar_exception_values(form):
     title = (form.get("title") or "").strip()
     if not title:
         raise ValueError("Bitte eine Bezeichnung für die Ausnahme eingeben.")
@@ -113,7 +113,10 @@ def create_calendar_exception(form, user_id=None):
     all_day = form.get("all_day") == "yes"
     if all_day:
         start_at = datetime.combine(start_date, time.min)
-        end_at = datetime.combine(end_date + timedelta(days=1), time.min)
+        try:
+            end_at = datetime.combine(end_date + timedelta(days=1), time.min)
+        except OverflowError as exc:
+            raise ValueError("Das Enddatum der Ausnahme ist zu groß.") from exc
     else:
         start_clock = parse_clock(form.get("start_time"))
         end_clock = parse_clock(form.get("end_time"))
@@ -122,17 +125,42 @@ def create_calendar_exception(form, user_id=None):
         if end_at <= start_at:
             raise ValueError("Das Ende der Ausnahme muss nach dem Beginn liegen.")
 
-    exception = ProductionCalendarException(
+    return dict(
         title=title[:160],
         start_at=start_at,
         end_at=end_at,
         all_day=all_day,
         note=(form.get("note") or "").strip()[:500] or None,
-        created_by_id=user_id,
     )
+
+
+def create_calendar_exception(form, user_id=None):
+    exception = ProductionCalendarException(**_calendar_exception_values(form), created_by_id=user_id)
     db.session.add(exception)
     db.session.flush()
     log_calendar_exception(exception,"create")
+    db.session.commit()
+    return exception
+
+
+def update_calendar_exception(exception_id, form):
+    if not exception_id:
+        raise ValueError("Kalenderausnahme wurde nicht gefunden.")
+    exception = db.session.get(ProductionCalendarException, exception_id)
+    if exception is None:
+        raise ValueError("Kalenderausnahme wurde nicht gefunden.")
+    if not form.get("end_date"):
+        raise ValueError("Bitte ein gültiges Start- und Enddatum eingeben.")
+    values = _calendar_exception_values(form)
+    before = _calendar_exception_snapshot(exception)
+    for field, value in values.items():
+        setattr(exception, field, value)
+    after = _calendar_exception_snapshot(exception)
+    changes = {key: {"old": before[key], "new": value}
+               for key, value in after.items() if before[key] != value}
+    if changes:
+        log_change("calendar", exception.id, "update", changes=changes,
+                   category="calendar", entity_name=exception.title)
     db.session.commit()
     return exception
 
@@ -296,6 +324,10 @@ def _merge_closures(closures):
     return merged
 
 
+def _calendar_exception_snapshot(exception):
+    return {"title":exception.title,"start_at_local":exception.start_at.isoformat(),"end_at_local":exception.end_at.isoformat(),"all_day":exception.all_day,"note":exception.note}
+
+
 def log_calendar_exception(exception,action):
-    changes={"title":exception.title,"start_at_local":exception.start_at.isoformat(),"end_at_local":exception.end_at.isoformat(),"all_day":exception.all_day,"note":exception.note}
+    changes = _calendar_exception_snapshot(exception)
     log_change("calendar",exception.id,action,changes=changes,category="calendar",entity_name=exception.title)

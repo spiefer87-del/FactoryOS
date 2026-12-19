@@ -437,6 +437,40 @@
 .calendar-exception-actions {
     display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.calendar-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.calendar-row-actions form {
+    margin: 0;
+}
+
+.calendar-inline-edit {
+    grid-column: 1 / -1;
+    min-width: 0;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 14px;
+}
+
+.calendar-inline-edit[hidden] {
+    display: none;
+}
+
+.calendar-edit-error {
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    margin: 0;
+    padding: 10px;
 }
 
 .calendar-exception-list {
@@ -458,6 +492,10 @@
 
 .calendar-exception-item.is-past {
     border-left-color: #94a3b8;
+}
+
+.calendar-exception-item.is-past .calendar-exception-date,
+.calendar-exception-item.is-past .calendar-exception-content {
     opacity: .68;
 }
 
@@ -1089,6 +1127,11 @@
     .calendar-exception-content {
         grid-column: 1 / -1;
         grid-row: 2;
+    }
+
+    .calendar-inline-edit {
+        grid-column: 1 / -1;
+        grid-row: 3;
     }
 }
 

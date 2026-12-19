@@ -5,6 +5,15 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.10.3", "date": "18.12.2026",
+        "title": "Produktionskalender: Ausnahmen bearbeiten",
+        "summary": "Feiertage, Brückentage und Betriebsruhen können nachträglich korrigiert werden, ohne sie zu löschen.",
+        "changes": (
+            ("Bearbeiten", "Ändere Bezeichnung, Von-/Bis-Datum, Uhrzeiten oder Notiz direkt bei der hinterlegten Ausnahme. Bei ganztägigen Ausnahmen ist das Bis-Datum eingeschlossen."),
+            ("Planung und Sicherheit", "Der korrigierte Zeitraum wird bei der nächsten Berechnung berücksichtigt. Die bestehende Admin-Berechtigung und Kalendersperre gelten weiterhin. Änderungen werden unter Aktivitäten protokolliert."),
+        ),
+    },
+    {
         "version": "1.10.2", "date": "18.12.2026",
         "title": "Fehlermeldungen zum Jahreswechsel",
         "summary": "Der jährliche Nummernkreis wechselt um Mitternacht deutscher Zeit. Die erste freie Nummer im neuen Jahr ist zum Beispiel FM27-001.",

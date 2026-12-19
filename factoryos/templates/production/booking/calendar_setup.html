@@ -1,8 +1,67 @@
 {% extends "layout/base.html" %}
 
 {% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='1.10.3') }}">
 {% endblock %}
+
+{% macro exception_form(prefix, values, exception_id=none, error=none) %}
+        <form method="post" class="calendar-exception-form" action="{{ url_for('production.booking_calendar_setup') }}">
+            <input type="hidden" name="action" value="{{ 'update_exception' if exception_id is not none else 'add_exception' }}">
+            {% if exception_id is not none %}
+            <input type="hidden" name="exception_id" value="{{ exception_id }}">
+            <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+            <input type="hidden" name="_lease" value="{{ request.record_lock.nonce if request.record_lock else '' }}">
+            {% endif %}
+            {% if error %}<p class="calendar-field-wide calendar-edit-error" role="alert">{{ error }}</p>{% endif %}
+
+            <div class="form-group calendar-field-wide">
+                <label for="{{ prefix }}-title">Bezeichnung</label>
+                <input id="{{ prefix }}-title" name="title" type="text" maxlength="160" required
+                       value="{{ values.title }}" list="exception-title-options" placeholder="Zum Beispiel Tag der Deutschen Einheit">
+            </div>
+
+            <div class="form-group">
+                <label for="{{ prefix }}-start_date">Von Datum</label>
+                <input id="{{ prefix }}-start_date" name="start_date" type="date" value="{{ values.start_date }}" required>
+            </div>
+            <div class="form-group">
+                <label for="{{ prefix }}-end_date">Bis Datum</label>
+                <input id="{{ prefix }}-end_date" name="end_date" type="date" value="{{ values.end_date }}" required>
+            </div>
+
+            <label class="calendar-all-day-check calendar-field-wide">
+                <input id="{{ prefix }}-all_day" name="all_day" type="checkbox" value="yes" {% if values.all_day %}checked{% endif %}>
+                <span>
+                    <strong>Ganztägig produktionsfrei</strong>
+                    <small>Für Feiertage, Brückentage und Betriebsruhe. Das Bis-Datum ist eingeschlossen.</small>
+                </span>
+            </label>
+
+            <div class="form-group calendar-time-field" {% if values.all_day %}hidden{% endif %}>
+                <label for="{{ prefix }}-start_time">Von Uhrzeit</label>
+                <input id="{{ prefix }}-start_time" name="start_time" type="time" value="{{ values.start_time }}">
+            </div>
+            <div class="form-group calendar-time-field" {% if values.all_day %}hidden{% endif %}>
+                <label for="{{ prefix }}-end_time">Bis Uhrzeit</label>
+                <input id="{{ prefix }}-end_time" name="end_time" type="time" value="{{ values.end_time }}">
+            </div>
+
+            <div class="form-group calendar-field-wide">
+                <label for="{{ prefix }}-note">Notiz <span class="optional-label">optional</span></label>
+                <textarea id="{{ prefix }}-note" name="note" maxlength="500" rows="2"
+                          placeholder="Weitere Informationen zur Produktionsunterbrechung">{{ values.note or '' }}</textarea>
+            </div>
+
+            <div class="calendar-exception-actions calendar-field-wide">
+                {% if exception_id is not none %}
+                <button type="button" class="btn-secondary calendar-edit-cancel">Abbrechen</button>
+                <button type="submit" class="btn-primary">Änderungen speichern</button>
+                {% else %}
+                <button type="submit" class="btn-primary">Ausnahme hinzufügen</button>
+                {% endif %}
+            </div>
+        </form>
+{% endmacro %}
 
 {% block content %}
 <div class="booking-page calendar-setup-page">
@@ -92,60 +151,17 @@
             <p>Ganztägige oder zeitlich begrenzte Produktionsstopps pflegen.</p>
         </div>
 
-        <form method="post" class="calendar-exception-form" id="calendar-exception-form">
-            <input type="hidden" name="action" value="add_exception">
-
-            <div class="form-group calendar-field-wide">
-                <label for="title">Bezeichnung</label>
-                <input id="title" name="title" type="text" maxlength="160" required
-                       list="exception-title-options" placeholder="Zum Beispiel Tag der Deutschen Einheit">
-                <datalist id="exception-title-options">
-                    <option value="Feiertag"></option>
-                    <option value="Brückentag"></option>
-                    <option value="Betriebsruhe"></option>
-                    <option value="Betriebsversammlung"></option>
-                </datalist>
-            </div>
-
-            <div class="form-group">
-                <label for="start_date">Von Datum</label>
-                <input id="start_date" name="start_date" type="date" value="{{ today.isoformat() }}" required>
-            </div>
-            <div class="form-group">
-                <label for="end_date">Bis Datum</label>
-                <input id="end_date" name="end_date" type="date" value="{{ today.isoformat() }}" required>
-            </div>
-
-            <label class="calendar-all-day-check calendar-field-wide">
-                <input id="all_day" name="all_day" type="checkbox" value="yes" checked>
-                <span>
-                    <strong>Ganztägig produktionsfrei</strong>
-                    <small>Für Feiertage, Brückentage und vollständige Betriebsruhe.</small>
-                </span>
-            </label>
-
-            <div class="form-group calendar-time-field" hidden>
-                <label for="start_time">Von Uhrzeit</label>
-                <input id="start_time" name="start_time" type="time" value="08:00">
-            </div>
-            <div class="form-group calendar-time-field" hidden>
-                <label for="end_time">Bis Uhrzeit</label>
-                <input id="end_time" name="end_time" type="time" value="12:00">
-            </div>
-
-            <div class="form-group calendar-field-wide">
-                <label for="note">Notiz <span class="optional-label">optional</span></label>
-                <textarea id="note" name="note" maxlength="500" rows="2"
-                          placeholder="Weitere Informationen zur Produktionsunterbrechung"></textarea>
-            </div>
-
-            <div class="calendar-exception-actions calendar-field-wide">
-                <button type="submit" class="btn-primary">Ausnahme hinzufügen</button>
-            </div>
-        </form>
+        <datalist id="exception-title-options">
+            <option value="Feiertag"></option>
+            <option value="Brückentag"></option>
+            <option value="Betriebsruhe"></option>
+            <option value="Betriebsversammlung"></option>
+        </datalist>
+        {{ exception_form('new-exception', dict(title='', start_date=today.isoformat(), end_date=today.isoformat(),
+           all_day=true, start_time='08:00', end_time='12:00', note='')) }}
     </section>
 
-    <section class="booking-panel">
+    <section class="booking-panel" id="calendar-exceptions">
         <div class="booking-section-heading">
             <h2>Hinterlegte Ausnahmen</h2>
             <p>{{ exceptions|length }} produktionsfreie Zeiträume sind gespeichert.</p>
@@ -154,11 +170,14 @@
         {% if exceptions %}
         <div class="calendar-exception-list">
             {% for exception in exceptions %}
-            <article class="calendar-exception-item {% if exception.end_at.date() < today %}is-past{% endif %}">
+            <article id="exception-{{ exception.id }}" class="calendar-exception-item {% if exception.display_end_date < today %}is-past{% endif %}">
                 <div class="calendar-exception-date">
                     <strong>{{ exception.start_at.strftime('%d.%m.%Y') }}</strong>
                     {% if exception.display_end_date > exception.start_at.date() %}
                     <span>bis {{ exception.display_end_date.strftime('%d.%m.%Y') }}</span>
+                    {% if not exception.all_day %}
+                    <span>{{ exception.start_at.strftime('%H:%M') }}–{{ exception.end_at.strftime('%H:%M') }} Uhr</span>
+                    {% endif %}
                     {% elif not exception.all_day %}
                     <span>{{ exception.start_at.strftime('%H:%M') }}–{{ exception.end_at.strftime('%H:%M') }} Uhr</span>
                     {% else %}
@@ -169,11 +188,25 @@
                     <strong>{{ exception.title }}</strong>
                     {% if exception.note %}<p>{{ exception.note }}</p>{% endif %}
                 </div>
-                <form method="post"
-                      action="{{ url_for('production.delete_booking_calendar_exception', exception_id=exception.id) }}"
-                      onsubmit="return confirm('Diese Kalenderausnahme wirklich löschen?');">
-                    <button type="submit" class="btn-small btn-delete">Löschen</button>
-                </form>
+                <div class="calendar-row-actions">
+                    <button type="button" class="btn-small btn-secondary calendar-edit-toggle"
+                            aria-expanded="{{ 'true' if edit_id == exception.id and edit_error else 'false' }}"
+                            aria-controls="exception-edit-{{ exception.id }}">Bearbeiten</button>
+                    <form method="post"
+                          action="{{ url_for('production.delete_booking_calendar_exception', exception_id=exception.id) }}"
+                          onsubmit="return confirm('Diese Kalenderausnahme wirklich löschen?');">
+                        <button type="submit" class="btn-small btn-delete">Löschen</button>
+                    </form>
+                </div>
+                <div id="exception-edit-{{ exception.id }}" class="calendar-inline-edit"
+                     {% if not (edit_id == exception.id and edit_error) %}hidden{% endif %}>
+                    {% set saved = dict(title=exception.title, start_date=exception.start_at.date().isoformat(),
+                       end_date=exception.display_end_date.isoformat(), all_day=exception.all_day,
+                       start_time=exception.start_at.strftime('%H:%M') if not exception.all_day else '08:00',
+                       end_time=exception.end_at.strftime('%H:%M') if not exception.all_day else '12:00', note=exception.note) %}
+                    {{ exception_form('edit-' ~ exception.id, edit_values if edit_id == exception.id and edit_error else saved,
+                                      exception.id, edit_error if edit_id == exception.id else none) }}
+                </div>
             </article>
             {% endfor %}
         </div>
@@ -188,26 +221,51 @@
 
 <script>
 (function () {
-    const allDay = document.getElementById("all_day");
-    const timeFields = document.querySelectorAll(".calendar-time-field");
-    const startDate = document.getElementById("start_date");
-    const endDate = document.getElementById("end_date");
+    document.querySelectorAll(".calendar-exception-form").forEach(function (form) {
+        const allDay = form.elements.all_day;
+        const timeFields = form.querySelectorAll(".calendar-time-field");
+        const startDate = form.elements.start_date;
+        const endDate = form.elements.end_date;
 
-    function updateTimeFields() {
-        const hidden = allDay.checked;
-        timeFields.forEach(function (field) {
-            field.hidden = hidden;
-            field.querySelector("input").required = !hidden;
+        function updateFields() {
+            timeFields.forEach(function (field) {
+                field.hidden = allDay.checked;
+                field.querySelector("input").required = !allDay.checked;
+            });
+            endDate.min = startDate.value;
+        }
+
+        allDay.addEventListener("change", updateFields);
+        startDate.addEventListener("change", function () {
+            if (!endDate.value || endDate.value < startDate.value) endDate.value = startDate.value;
+            updateFields();
         });
-    }
-
-    allDay.addEventListener("change", updateTimeFields);
-    startDate.addEventListener("change", function () {
-        if (!endDate.value || endDate.value < startDate.value) endDate.value = startDate.value;
-        endDate.min = startDate.value;
+        updateFields();
     });
-    endDate.min = startDate.value;
-    updateTimeFields();
+
+    document.querySelectorAll(".calendar-edit-toggle").forEach(function (button) {
+        const editor = document.getElementById(button.getAttribute("aria-controls"));
+        const form = editor.querySelector("form");
+        function setOpen(open) {
+            editor.hidden = !open;
+            button.setAttribute("aria-expanded", String(open));
+            if (open) form.elements.title.focus({preventScroll: true});
+            else button.focus({preventScroll: true});
+        }
+        button.addEventListener("click", function () { setOpen(editor.hidden); });
+        editor.querySelector(".calendar-edit-cancel").addEventListener("click", function () {
+            if (form.querySelector(".calendar-edit-error")) {
+                location.assign(form.action + "#" + editor.closest("article").id);
+                return;
+            }
+            form.reset();
+            form.elements.all_day.dispatchEvent(new Event("change"));
+            setOpen(false);
+        });
+    });
+
+    const failed = document.querySelector(".calendar-edit-error");
+    if (failed) failed.scrollIntoView({block: "center"});
 })();
 </script>
 {% endblock %}
