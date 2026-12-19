@@ -71,6 +71,7 @@ add("production", "setup", "Rüstvorgänge erfassen", "Rüstvorgänge an Maschin
 add("production", "events", "Maschinenereignisse erfassen", "Ereignisse an einer Maschine mit ergänzenden Angaben oder Kommentaren erfassen.")
 add("production", "clear_fault", "Maschine entstören", "Die Behebung einer Maschinenstörung mit Begründung bestätigen. Produktion wird dadurch nicht automatisch wieder gestartet.")
 add("production", "maintenance", "Wartung buchen", "Wartung an einer Maschine mit Beschreibung starten und beenden. Es wird kein Wartungsintervall in den Stammdaten verändert.")
+add("production", "edit_calendar", "Produktionskalender bearbeiten", "Regelmäßige Arbeitszeiten ändern sowie Feiertage, Brückentage und Betriebsruhen anlegen, bearbeiten und löschen. Für den Zugang über die Maschinen-Timeline zusätzlich Übersicht ansehen aktivieren.")
 add("production", "plan", "Aufträge planen", "Auftragsreihenfolgen je Maschine, Rüstzeiten und begründete Verfügbarkeitsannahmen pflegen. Planung startet keine Maschine automatisch.")
 add("projects", "view", "Projekte ansehen", "Die Projektübersicht öffnen und vorhandene Projekte ansehen.")
 add("projects", "create", "Projekte anlegen", "Eigene Projektaufträge mit optionaler Werkzeugzuordnung anlegen. Zusätzlich wird das Projektesichtrecht benötigt.")

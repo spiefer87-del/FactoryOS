@@ -33,7 +33,7 @@
         </div>
         <div class="booking-header-actions">
             <a class="btn-secondary" href="{{ url_for('production.planning') }}">Auftragsplanung / Reihenfolge</a>
-            {% if current_user.role and current_user.role.name|lower == 'admin' %}
+            {% if can_access('production.booking_calendar_setup') %}
             <a class="btn-secondary" href="{{ url_for('production.booking_calendar_setup') }}">
                 Arbeitszeiten &amp; Feiertage
             </a>

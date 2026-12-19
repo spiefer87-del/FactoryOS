@@ -20,7 +20,8 @@ TTL = 180
 EDIT = {}
 WRITE = {}
 LABELS = {}
-STRICT = {"tool_error.edit"}
+STRICT = {"tool_error.edit", "production.booking_calendar_setup",
+          "production.delete_booking_calendar_exception"}
 
 
 def register(kind, label, key, prefix, editors, actions=""):

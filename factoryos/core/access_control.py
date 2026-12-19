@@ -33,7 +33,7 @@ EXPLICIT = {
     "production.manual_start": "production.start", "production.start_booking": "production.start",
     "production.resume_from_pause_or_downtime": "production.start", "production.end_booking_route": "production.stop",
     "production.machine_downtime": "production.stop", "production.machine_setup": "production.setup", "production.machine_event": "production.events",
-    "production.booking_calendar_setup": "ADMIN", "production.delete_booking_calendar_exception": "ADMIN",
+    "production.booking_calendar_setup": "production.edit_calendar", "production.delete_booking_calendar_exception": "production.edit_calendar",
     "projects.projects_create": "projects.create", "projects.projects_start": "projects.work", "projects.projects_stop": "projects.work",
     "sampling.complete": "sampling.release", "sampling.external_followup": "sampling.release", "sampling.stop_booking": "production.stop",
     "sampling.export_pdf": "sampling.pdf_export", "sampling.print_order": "sampling.pdf_export",

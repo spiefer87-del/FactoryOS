@@ -5,6 +5,15 @@ Jede Veröffentlichung erhält eine eigene Versionsnummer als Text, z. B. "1.10"
 """
 RELEASES = (
     {
+        "version": "1.10.4", "date": "19.12.2026",
+        "title": "Produktionskalender für Fachrollen",
+        "summary": "Die Berechtigungsmatrix enthält das neue Recht „Produktionskalender bearbeiten“.",
+        "changes": (
+            ("Berechtigungen", "Administratoren können das Recht gezielt an Fachrollen vergeben. Es umfasst den Wochenplan und das Anlegen, Ändern und Löschen von Ausnahmen. Bestehende Rollenrechte bleiben unverändert."),
+            ("Bearbeitung", "Alle Kalenderänderungen benötigen eine gültige Bearbeitungssperre und Formularbestätigung. Die Datensatzsperre und das Aktivitätenprotokoll gelten weiterhin."),
+        ),
+    },
+    {
         "version": "1.10.3", "date": "18.12.2026",
         "title": "Produktionskalender: Ausnahmen bearbeiten",
         "summary": "Feiertage, Brückentage und Betriebsruhen können nachträglich korrigiert werden, ohne sie zu löschen.",

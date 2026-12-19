@@ -3,7 +3,7 @@ from datetime import date
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from factoryos.core.auth import role_required
+from factoryos.core.auth import permission_required
 from factoryos.core.access_control import valid_csrf
 from factoryos.extensions import db
 from factoryos.modules.production.services.calendar_service import (
@@ -21,8 +21,10 @@ from . import bp
 
 @bp.route("/booking/setup", methods=["GET", "POST"])
 @login_required
-@role_required("admin")
+@permission_required("production.edit_calendar")
 def booking_calendar_setup():
+    if request.method == "POST" and not valid_csrf():
+        abort(400, "Formular abgelaufen. Bitte neu laden.")
     settings = get_or_create_calendar_settings(commit=True)
 
     edit_id = None
@@ -38,14 +40,6 @@ def booking_calendar_setup():
                 create_calendar_exception(request.form, current_user.id)
                 flash("Produktionsfreie Ausnahme wurde hinzugefügt.", "success")
             elif action == "update_exception":
-                # The setup page already owns the shared production-calendar lease.
-                # Require it for this new write action even when no lease exists.
-                if not getattr(request, "saved_lease", None) or not (
-                    request.form.get("_lease") or request.headers.get("X-Record-Lease")
-                ):
-                    abort(409, "Bitte den Produktionskalender erneut zur Bearbeitung öffnen.")
-                if not valid_csrf():
-                    abort(400, "Formular abgelaufen. Bitte neu laden.")
                 edit_id = request.form.get("exception_id", type=int)
                 update_calendar_exception(edit_id, request.form)
                 flash("Kalenderausnahme wurde geändert.", "success")
@@ -80,8 +74,10 @@ def booking_calendar_setup():
 
 @bp.route("/booking/setup/exceptions/<int:exception_id>/delete", methods=["POST"])
 @login_required
-@role_required("admin")
+@permission_required("production.edit_calendar")
 def delete_booking_calendar_exception(exception_id):
+    if not valid_csrf():
+        abort(400, "Formular abgelaufen. Bitte neu laden.")
     if delete_calendar_exception(exception_id):
         flash("Kalenderausnahme wurde gelöscht.", "success")
     else:

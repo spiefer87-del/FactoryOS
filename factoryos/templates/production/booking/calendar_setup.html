@@ -4,14 +4,18 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/booking_timeline.css', v='1.10.3') }}">
 {% endblock %}
 
+{% macro calendar_write_tokens() %}
+    <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
+    <input type="hidden" name="_lease" value="{{ request.record_lock.nonce if request.record_lock else '' }}">
+{% endmacro %}
+
 {% macro exception_form(prefix, values, exception_id=none, error=none) %}
         <form method="post" class="calendar-exception-form" action="{{ url_for('production.booking_calendar_setup') }}">
             <input type="hidden" name="action" value="{{ 'update_exception' if exception_id is not none else 'add_exception' }}">
             {% if exception_id is not none %}
             <input type="hidden" name="exception_id" value="{{ exception_id }}">
-            <input type="hidden" name="access_csrf" value="{{ security_csrf_token() }}">
-            <input type="hidden" name="_lease" value="{{ request.record_lock.nonce if request.record_lock else '' }}">
             {% endif %}
+            {{ calendar_write_tokens() }}
             {% if error %}<p class="calendar-field-wide calendar-edit-error" role="alert">{{ error }}</p>{% endif %}
 
             <div class="form-group calendar-field-wide">
@@ -73,9 +77,13 @@
                 Regelmäßige Arbeitszeiten sowie Feiertage, Brückentage und Betriebsruhen festlegen.
             </p>
         </div>
+        {% if can_access('production.booking_dashboard') %}
         <a class="btn-secondary booking-back" href="{{ url_for('production.booking_dashboard') }}">
             Zurück zur Timeline
         </a>
+        {% else %}
+        <a class="btn-secondary booking-back" href="{{ url_for('core.home') }}">Zurück zur Startseite</a>
+        {% endif %}
     </div>
 
     <div class="calendar-info-banner">
@@ -93,6 +101,7 @@
         </div>
 
         <form method="post" class="calendar-week-form">
+            {{ calendar_write_tokens() }}
             <input type="hidden" name="action" value="save_weekly_schedule">
 
             <div class="calendar-boundary-card calendar-boundary-start">
@@ -195,6 +204,7 @@
                     <form method="post"
                           action="{{ url_for('production.delete_booking_calendar_exception', exception_id=exception.id) }}"
                           onsubmit="return confirm('Diese Kalenderausnahme wirklich löschen?');">
+                        {{ calendar_write_tokens() }}
                         <button type="submit" class="btn-small btn-delete">Löschen</button>
                     </form>
                 </div>

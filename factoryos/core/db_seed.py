@@ -68,6 +68,7 @@ def seed_permissions():
 
         "production.start",
         "production.stop",
+        "production.edit_calendar",
 
         "quality.inspect"
     ]
